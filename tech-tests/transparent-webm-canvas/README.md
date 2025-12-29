@@ -1,8 +1,10 @@
 # Transparent WebM on Canvas Test
 
+✅ **CONFIRMED WORKING** — Transparent WebM renders correctly on Canvas.
+
 A quick test to verify that WebM videos with alpha transparency render correctly on HTML5 Canvas.
 
-## How to Test
+## How to Run
 
 1. **Add your test video:**
    - Place a WebM file with alpha/transparency in this folder
@@ -31,7 +33,7 @@ A quick test to verify that WebM videos with alpha transparency render correctly
 
 If transparency works, the canvas should show your video content with magenta visible wherever the video is transparent.
 
-## After Testing
+## Result
 
-Once confirmed, delete this entire `_test-transparent-video` folder — it's not part of the project.
+✅ Transparency works! The magenta background shows through the transparent areas of the video when drawn to canvas.
 
