@@ -321,14 +321,12 @@ function handlePlayPause() {
     audioManager.stop();  // Stop current audio and resolve pending Promise
     audioManager.pause(); // Suspend audio context
     videoManager.pauseAll(); // Freeze all videos
-    renderer.stopAnimationLoop(); // Stop render loop for true freeze
     stopWaveformPlayhead();
     playBtn.innerHTML = PLAY_ICON;
     showOverlay(); // Show overlay when paused
   } else {
     audioManager.resume(); // Resume audio context if it was paused
     videoManager.resumeAll(); // Resume all videos
-    renderer.startAnimationLoop(); // Resume render loop
     play();
   }
 }
@@ -886,16 +884,23 @@ async function loadLocationBackground(location) {
     const bgPath = `../assets/locations/${location}/backgrounds/${bgFile}`;
     const isVideo = /\.(webm|mp4|mov)$/i.test(bgFile);
     
-    if (isVideo) {
-      return { type: 'video', data: await videoManager.load(bgPath) };
-    } else {
-      const img = new Image();
-      img.src = bgPath;
-      await new Promise((resolve, reject) => {
-        img.onload = resolve;
-        img.onerror = reject;
-      });
-      return { type: 'image', data: img };
+    try {
+      if (isVideo) {
+        return { type: 'video', data: await videoManager.load(bgPath) };
+      } else {
+        const img = new Image();
+        img.src = bgPath;
+        await new Promise((resolve, reject) => {
+          img.onload = resolve;
+          img.onerror = () => reject(new Error(`Failed to load: ${bgPath}`));
+          // Timeout after 5 seconds
+          setTimeout(() => reject(new Error(`Timeout loading: ${bgPath}`)), 5000);
+        });
+        return { type: 'image', data: img };
+      }
+    } catch (err) {
+      console.warn(`Background load failed for ${side}:`, err);
+      return null;
     }
   };
   
@@ -996,8 +1001,8 @@ function updateDisplay() {
   // Update renderer based on event type
   switch (event.type) {
     case 'text':
-      // Seek videos to the correct random position for this event
-      seekVideosForEvent(event, speaker, listener, event.state || 'neutral', listenerState);
+      // NOTE: Video seeking disabled - causes flickers during state changes
+      // seekVideosForEvent(event, speaker, listener, event.state || 'neutral', listenerState);
       
       renderer.setState({
         ...baseState,
@@ -1011,8 +1016,8 @@ function updateDisplay() {
       updateDebugBar(locationName, event.character, event.state);
       break;
     case 'pause':
-      // Seek videos for pause events too
-      seekVideosForEvent(event, speaker, listener, event.state || 'neutral', listenerState);
+      // NOTE: Video seeking disabled - causes flickers during state changes
+      // seekVideosForEvent(event, speaker, listener, event.state || 'neutral', listenerState);
       
       renderer.setState({
         ...baseState,

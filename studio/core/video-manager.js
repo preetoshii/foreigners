@@ -37,8 +37,8 @@ export function createVideoManager() {
       video.playsInline = true;
       video.preload = 'auto';
       
-      // Wait for video to be ready
-      video.onloadeddata = () => {
+      // Wait for video metadata (faster than loadeddata, which waits for frame)
+      video.onloadedmetadata = () => {
         cache.set(path, video);
         loadingPromises.delete(path);
         
@@ -77,25 +77,26 @@ export function createVideoManager() {
   
   /**
    * Preload multiple videos with progress tracking.
+   * Loads in PARALLEL for speed, reports progress as each completes.
    * @param {string[]} paths - Video paths to load
    * @param {function} onProgress - Callback: (loaded, total, currentPath) => void
-   * Returns a Promise that resolves when all are loaded.
    */
   async function preloadAll(paths, onProgress) {
     let loaded = 0;
     const total = paths.length;
     
-    for (const path of paths) {
-      if (onProgress) {
-        onProgress(loaded, total, path);
-      }
-      await load(path);
-      loaded++;
+    if (onProgress) {
+      onProgress(0, total, paths[0] || null);
     }
     
-    if (onProgress) {
-      onProgress(total, total, null);
-    }
+    // Load all in parallel, track progress as each completes
+    await Promise.all(paths.map(async (path) => {
+      await load(path);
+      loaded++;
+      if (onProgress) {
+        onProgress(loaded, total, loaded < total ? paths[loaded] : null);
+      }
+    }));
   }
   
   /**

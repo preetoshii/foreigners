@@ -1,0 +1,7 @@
+# Local development
+dumping-ground/
+.DS_Store
+
+# Node
+node_modules/
+

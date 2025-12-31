@@ -36,8 +36,8 @@ export const ots = {
     focus: {
       role: 'speaker',
       angle: 'front-34',
-      position: { x: 0.7, y: 0.85 },   // right side, feet near bottom
-      scale: 1.0,
+      position: { x: 0.7, y: 1 },   // right side, feet near bottom
+      scale: 1.5,
       blur: 0,
       flipX: false,
       layer: 2,                         // drawn on top
@@ -47,8 +47,8 @@ export const ots = {
     foreground: {
       role: 'listener',
       angle: 'back-34',
-      position: { x: 0.2, y: 0.95 },   // left side, closer/lower
-      scale: 1.3,                       // bigger = closer to camera
+      position: { x: 0.2, y: 1.5 },   // left side, closer/lower
+      scale: 1.8,                       // bigger = closer to camera
       blur: 15,
       flipX: false,
       layer: 1,                         // drawn behind focus

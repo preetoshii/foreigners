@@ -1,54 +1,33 @@
 /**
  * Canvas Renderer
  * 
- * Handles all visual rendering on the preview canvas.
- * Renders at a fixed internal resolution (1920x1080) and lets CSS scale.
- * This makes the canvas behave like a video - everything scales proportionally.
- * 
- * Uses offscreen buffer (double buffering) to prevent partial frame updates.
- * All layers are composited to a hidden canvas, then copied atomically.
+ * Renders the preview at a fixed internal resolution (1920x1080).
+ * CSS scales the canvas to fit the container.
  * 
  * Layers (drawn in order):
- *   0. Background - location visuals (image or video)
- *   1. Characters - character video frames (sorted by slot layer)
+ *   0. Background - location image or video
+ *   1. Characters - video frames positioned by shot config
  *   2. Subtitles  - dialogue text
- *   3. Effects    - post-processing, transitions (future)
  */
 
-// Fixed internal resolution (like a video)
 const BASE_WIDTH = 1920;
 const BASE_HEIGHT = 1080;
-
-// Default scale: 1.0 = character height is 70% of canvas height
-const BASE_CHARACTER_HEIGHT_RATIO = 0.7;
+const CHARACTER_HEIGHT_RATIO = 0.7;  // Scale 1.0 = 70% of canvas height
 
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
   
-  // Set fixed internal resolution once
   canvas.width = BASE_WIDTH;
   canvas.height = BASE_HEIGHT;
   
-  // Use fixed dimensions for all rendering
   const width = BASE_WIDTH;
   const height = BASE_HEIGHT;
   
-  // ===== OFFSCREEN BUFFER (Double Buffering) =====
-  const buffer = document.createElement('canvas');
-  buffer.width = BASE_WIDTH;
-  buffer.height = BASE_HEIGHT;
-  const bufferCtx = buffer.getContext('2d');
-  
-  // Cached backgrounds (left and right)
   let backgrounds = { left: null, right: null };
-  
-  // Animation loop
   let animationId = null;
   let isAnimating = false;
   
-  // Current frame data
-  let currentState = {
-    location: null,
+  let state = {
     speaker: null,
     speakerState: null,
     listener: null,
@@ -66,12 +45,12 @@ export function createRenderer(canvas) {
   }
 
   function setState(newState) {
-    currentState = { ...currentState, ...newState };
+    state = { ...state, ...newState };
     render();
   }
   
-  function setBackgrounds(leftBg, rightBg) {
-    backgrounds = { left: leftBg, right: rightBg };
+  function setBackgrounds(left, right) {
+    backgrounds = { left, right };
   }
   
   function startAnimationLoop() {
@@ -94,64 +73,39 @@ export function createRenderer(canvas) {
     }
   }
 
-  /**
-   * Main render - composite all layers to buffer, then copy to visible canvas.
-   */
   function render() {
-    // Draw all layers to buffer
-    bufferCtx.clearRect(0, 0, width, height);
-    drawBackground(bufferCtx);
-    drawCharacters(bufferCtx);
-    drawSubtitles(bufferCtx);
-    drawEffects(bufferCtx);
-    
-    // Copy complete frame to visible canvas (atomic)
-    ctx.drawImage(buffer, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    drawBackground();
+    drawCharacters();
+    drawSubtitles();
   }
 
-  // ===== Layer 0: Background =====
+  // ===== Background =====
   
-  function getActiveBackground() {
-    const { shot, scene, speaker } = currentState;
+  function drawBackground() {
+    const { shot, scene, speaker } = state;
+    let bg = backgrounds.left;  // Default
     
-    if (shot && shot.background && scene && speaker) {
-      if (shot.background === 'speaker-perspective') {
-        const speakerSeat = scene.seats[speaker];
-        return backgrounds[speakerSeat];
-      } else if (shot.background === 'left' || shot.background === 'right') {
-        return backgrounds[shot.background];
-      } else if (shot.background === 'wide') {
-        return backgrounds.left;
-      }
+    // Pick background based on shot config
+    if (shot?.background === 'speaker-perspective' && scene && speaker) {
+      const seat = scene.seats[speaker];
+      bg = backgrounds[seat] || backgrounds.left;
     }
     
-    return backgrounds.left;
-  }
-  
-  function drawBackground(targetCtx) {
-    const bgToUse = getActiveBackground();
-    
-    if (bgToUse) {
-      if (bgToUse.type === 'video' && bgToUse.data && bgToUse.data.readyState >= 2) {
-        targetCtx.drawImage(bgToUse.data, 0, 0, width, height);
-        return;
-      }
-      if (bgToUse.type === 'image' && bgToUse.data) {
-        targetCtx.drawImage(bgToUse.data, 0, 0, width, height);
-        return;
-      }
+    if (bg?.type === 'video' && bg.data?.readyState >= 2) {
+      ctx.drawImage(bg.data, 0, 0, width, height);
+    } else if (bg?.type === 'image' && bg.data) {
+      ctx.drawImage(bg.data, 0, 0, width, height);
+    } else {
+      ctx.fillStyle = '#0a0a0a';
+      ctx.fillRect(0, 0, width, height);
     }
-    
-    // Fallback: solid dark background
-    targetCtx.fillStyle = '#0a0a0a';
-    targetCtx.fillRect(0, 0, width, height);
   }
 
-  // ===== Layer 1: Characters =====
+  // ===== Characters =====
   
-  function drawCharacters(targetCtx) {
-    const { shot, scene, speaker, listener, videoManager } = currentState;
-    
+  function drawCharacters() {
+    const { shot, scene, speaker, listener, videoManager } = state;
     if (!shot || !scene || !videoManager) return;
     
     const speakerSeat = scene.seats[speaker];
@@ -161,26 +115,26 @@ export function createRenderer(canvas) {
     const slots = Object.values(shot.slots).sort((a, b) => a.layer - b.layer);
     
     for (const slot of slots) {
-      const character = resolveRole(slot.role, {
-        speaker,
-        listener,
-        first: scene.first,
-        second: scene.second,
-      });
+      // Figure out which character fills this slot
+      let character = null;
+      if (slot.role === 'speaker') character = speaker;
+      else if (slot.role === 'listener') character = listener;
+      else if (slot.role === 'first') character = scene.first;
+      else if (slot.role === 'second') character = scene.second;
       
       if (!character) continue;
       
-      const characterState = character === speaker 
-        ? currentState.speakerState 
-        : currentState.listenerState;
+      // Get character's state
+      const charState = character === speaker ? state.speakerState : state.listenerState;
       
-      const videoPattern = getCharacterVideoPattern(character, characterState || 'neutral', slot.angle);
-      const video = videoManager.findVideo(videoPattern);
+      // Find the video (extension-agnostic)
+      const pattern = `${character.toLowerCase()}/states/${(charState || 'neutral').toLowerCase()}/video/${slot.angle}`;
+      const video = videoManager.findVideo(pattern);
       
-      // Skip if video not ready
-      if (!video || video.readyState < 2) continue;
+      // Draw if video exists and has dimensions (don't be too strict about readyState)
+      if (!video || !video.videoWidth) continue;
       
-      // Calculate position (mirror if needed)
+      // Calculate position
       let pos = { ...slot.position };
       let flipX = slot.flipX;
       
@@ -189,150 +143,98 @@ export function createRenderer(canvas) {
         flipX = !flipX;
       }
       
-      drawCharacterFrame(targetCtx, video, {
-        position: pos,
-        scale: slot.scale,
-        blur: slot.blur,
-        flipX: flipX,
-      });
+      // Draw
+      drawCharacter(video, pos, slot.scale, slot.blur, flipX);
     }
   }
   
-  function resolveRole(role, context) {
-    switch (role) {
-      case 'speaker': return context.speaker;
-      case 'listener': return context.listener;
-      case 'first': return context.first;
-      case 'second': return context.second;
-      default: return null;
-    }
-  }
-  
-  /**
-   * Get a pattern to match character video (extension-agnostic).
-   */
-  function getCharacterVideoPattern(character, state, angle) {
-    const charLower = character.toLowerCase();
-    const stateLower = state.toLowerCase();
-    return `${charLower}/states/${stateLower}/video/${angle}`;
-  }
-  
-  function drawCharacterFrame(targetCtx, video, { position, scale, blur, flipX }) {
-    if (!video || video.readyState < 2) return;
+  function drawCharacter(video, position, scale, blur, flipX) {
+    ctx.save();
     
-    targetCtx.save();
-    
-    // Calculate dimensions preserving aspect ratio
-    const targetHeight = height * BASE_CHARACTER_HEIGHT_RATIO * scale;
+    const targetHeight = height * CHARACTER_HEIGHT_RATIO * scale;
     const aspectRatio = video.videoWidth / video.videoHeight;
     const targetWidth = targetHeight * aspectRatio;
     
-    // Position anchor is bottom-center
     const drawX = position.x * width - targetWidth / 2;
     const drawY = position.y * height - targetHeight;
     
     if (blur > 0) {
-      targetCtx.filter = `blur(${blur}px)`;
+      ctx.filter = `blur(${blur}px)`;
     }
     
     if (flipX) {
-      targetCtx.translate(position.x * width, 0);
-      targetCtx.scale(-1, 1);
-      targetCtx.translate(-position.x * width, 0);
+      ctx.translate(position.x * width, 0);
+      ctx.scale(-1, 1);
+      ctx.translate(-position.x * width, 0);
     }
     
-    targetCtx.drawImage(video, drawX, drawY, targetWidth, targetHeight);
-    targetCtx.restore();
+    ctx.drawImage(video, drawX, drawY, targetWidth, targetHeight);
+    ctx.restore();
   }
 
-  // ===== Layer 2: Subtitles =====
+  // ===== Subtitles =====
   
-  function drawSubtitles(targetCtx) {
-    if (!currentState.subtitle) return;
+  function drawSubtitles() {
+    if (!state.subtitle) return;
     
-    targetCtx.save();
-    
+    ctx.save();
     const centerX = width / 2;
     
-    if (currentState.isSubtitleEmpty) {
-      const centerY = height / 2;
-      const fontSize = 36;
-      const lineHeight = 48;
-      
-      targetCtx.font = `400 ${fontSize}px "Instrument Sans", system-ui, sans-serif`;
-      targetCtx.fillStyle = '#666';
-      targetCtx.textAlign = 'center';
-      targetCtx.textBaseline = 'middle';
-      
-      const maxWidth = width * 0.8;
-      const lines = wrapText(targetCtx, currentState.subtitle, maxWidth);
-      const totalHeight = lines.length * lineHeight;
-      const startY = centerY - totalHeight / 2 + lineHeight / 2;
-      
-      lines.forEach((line, i) => {
-        targetCtx.fillText(line, centerX, startY + i * lineHeight);
-      });
-      
-      targetCtx.restore();
+    if (state.isSubtitleEmpty) {
+      // Centered placeholder text
+      ctx.font = `400 36px "Instrument Sans", system-ui, sans-serif`;
+      ctx.fillStyle = '#666';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(state.subtitle, centerX, height / 2);
+      ctx.restore();
       return;
     }
     
-    // Movie-style subtitles
+    // Movie-style subtitles at bottom
     const fontSize = 52;
     const lineHeight = 64;
     const bottomMargin = height * 0.10;
     
-    targetCtx.font = `500 ${fontSize}px Arial, Helvetica, sans-serif`;
-    targetCtx.textAlign = 'center';
-    targetCtx.textBaseline = 'bottom';
+    ctx.font = `500 ${fontSize}px Arial, Helvetica, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
     
-    const maxWidth = width * 0.85;
-    const lines = wrapText(targetCtx, currentState.subtitle, maxWidth);
-    const totalHeight = lines.length * lineHeight;
-    const startY = height - bottomMargin - totalHeight + lineHeight;
+    const lines = wrapText(state.subtitle, width * 0.85);
+    const startY = height - bottomMargin - (lines.length - 1) * lineHeight;
     
     lines.forEach((line, i) => {
       const y = startY + i * lineHeight;
       
-      targetCtx.strokeStyle = '#000';
-      targetCtx.lineWidth = 5;
-      targetCtx.lineJoin = 'round';
-      targetCtx.miterLimit = 2;
-      targetCtx.strokeText(line, centerX, y);
+      // Black outline
+      ctx.strokeStyle = '#000';
+      ctx.lineWidth = 5;
+      ctx.lineJoin = 'round';
+      ctx.strokeText(line, centerX, y);
       
-      targetCtx.fillStyle = '#fff';
-      targetCtx.fillText(line, centerX, y);
+      // White fill
+      ctx.fillStyle = '#fff';
+      ctx.fillText(line, centerX, y);
     });
     
-    targetCtx.restore();
+    ctx.restore();
   }
-
-  // ===== Layer 3: Effects =====
   
-  function drawEffects(targetCtx) {
-    // Placeholder
-  }
-
-  // ===== Helpers =====
-  
-  function wrapText(targetCtx, text, maxWidth) {
+  function wrapText(text, maxWidth) {
     const words = text.split(' ');
     const lines = [];
-    let currentLine = '';
+    let line = '';
     
     for (const word of words) {
-      const testLine = currentLine ? `${currentLine} ${word}` : word;
-      const metrics = targetCtx.measureText(testLine);
-      
-      if (metrics.width > maxWidth && currentLine) {
-        lines.push(currentLine);
-        currentLine = word;
+      const test = line ? `${line} ${word}` : word;
+      if (ctx.measureText(test).width > maxWidth && line) {
+        lines.push(line);
+        line = word;
       } else {
-        currentLine = testLine;
+        line = test;
       }
     }
-    
-    if (currentLine) lines.push(currentLine);
+    if (line) lines.push(line);
     return lines.length ? lines : [text];
   }
 
@@ -344,8 +246,8 @@ export function createRenderer(canvas) {
     startAnimationLoop,
     stopAnimationLoop,
     get canvas() { return canvas; },
-    get context() { return ctx; },
     get width() { return width; },
     get height() { return height; },
   };
 }
+
