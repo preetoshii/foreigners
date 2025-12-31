@@ -91,7 +91,7 @@ function resolveAudioPath(character, state, manifest) {
     // Fall back to neutral if available
     const neutralState = charData.states?.neutral;
     if (neutralState?.audio?.length > 0) {
-      return `../../assets/characters/${charLower}/states/neutral/audio/${neutralState.audio[0]}`;
+      return `../assets/characters/${charLower}/states/neutral/audio/${neutralState.audio[0]}`;
     }
     return null;
   }
@@ -103,7 +103,7 @@ function resolveAudioPath(character, state, manifest) {
   
   // Use the first audio file in the folder
   const audioFile = stateData.audio[0];
-  return `../../assets/characters/${charLower}/states/${stateLower}/audio/${audioFile}`;
+  return `../assets/characters/${charLower}/states/${stateLower}/audio/${audioFile}`;
 }
 
 /**

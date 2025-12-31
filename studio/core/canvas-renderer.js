@@ -229,12 +229,12 @@ export function createRenderer(canvas) {
    * Get the video path for a character/state/angle combination.
    */
   function getCharacterVideoPath(character, state, angle) {
-    // Path format: ../../assets/characters/{char}/states/{state}/video/{angle}.mov
+    // Path format: ../assets/characters/{char}/states/{state}/video/{angle}.mov
     // We need to match whatever file exists (.mov, .webm, .mp4)
     // For now, assume .mov — this should be resolved from manifest later
     const charLower = character.toLowerCase();
     const stateLower = state.toLowerCase();
-    return `../../assets/characters/${charLower}/states/${stateLower}/video/${angle}.mov`;
+    return `../assets/characters/${charLower}/states/${stateLower}/video/${angle}.mov`;
   }
   
   /**
