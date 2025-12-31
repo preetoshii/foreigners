@@ -6,15 +6,18 @@
  * This makes the canvas behave like a video - everything scales proportionally.
  * 
  * Layers (drawn in order):
- *   0. Background - location visuals
- *   1. Characters - character video/images
- *   2. Subtitles  - speaker name + dialogue text
- *   3. Effects    - post-processing, transitions
+ *   0. Background - location visuals (image or video)
+ *   1. Characters - character video frames (sorted by slot layer)
+ *   2. Subtitles  - dialogue text
+ *   3. Effects    - post-processing, transitions (future)
  */
 
 // Fixed internal resolution (like a video)
 const BASE_WIDTH = 1920;
 const BASE_HEIGHT = 1080;
+
+// Default scale: 1.0 = character height is 70% of canvas height
+const BASE_CHARACTER_HEIGHT_RATIO = 0.7;
 
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
@@ -27,23 +30,36 @@ export function createRenderer(canvas) {
   const width = BASE_WIDTH;
   const height = BASE_HEIGHT;
   
+  // Cached backgrounds (left and right)
+  let backgrounds = { left: null, right: null };
+  
+  // Animation loop
+  let animationId = null;
+  let isAnimating = false;
+  
   // Current frame data
   let currentState = {
     location: null,
     speaker: null,
     speakerState: null,
+    listener: null,
+    listenerState: null,
     subtitle: null,
     isSubtitleEmpty: false,
+    // Scene info (from timeline)
+    scene: null,         // { first, second, seats }
+    // Shot config
+    shot: null,
+    // Asset managers
+    videoManager: null,
   };
 
   /**
    * Resize is now just CSS - internal resolution stays fixed
    */
   function resize(w, h) {
-    // Canvas internal size is fixed, CSS handles scaling
     canvas.style.width = `${w}px`;
     canvas.style.height = `${h}px`;
-    // No need to re-render - content stays the same
   }
 
   /**
@@ -52,6 +68,40 @@ export function createRenderer(canvas) {
   function setState(newState) {
     currentState = { ...currentState, ...newState };
     render();
+  }
+  
+  /**
+   * Set the backgrounds for the scene (left and right).
+   * Each can be { type: 'image' | 'video', data: Image | HTMLVideoElement } or null.
+   */
+  function setBackgrounds(leftBg, rightBg) {
+    backgrounds = { left: leftBg, right: rightBg };
+  }
+  
+  /**
+   * Start continuous render loop (for video animation).
+   */
+  function startAnimationLoop() {
+    if (isAnimating) return;
+    isAnimating = true;
+    
+    function loop() {
+      if (!isAnimating) return;
+      render();
+      animationId = requestAnimationFrame(loop);
+    }
+    loop();
+  }
+  
+  /**
+   * Stop continuous render loop.
+   */
+  function stopAnimationLoop() {
+    isAnimating = false;
+    if (animationId) {
+      cancelAnimationFrame(animationId);
+      animationId = null;
+    }
   }
 
   /**
@@ -68,16 +118,166 @@ export function createRenderer(canvas) {
 
   // ===== Layer 0: Background =====
   function drawBackground() {
-    // For now, solid dark background
-    // In the future, this will show location visuals
+    const { shot, scene, speaker } = currentState;
+    
+    // Determine which background to use based on shot config and speaker
+    let bgToUse = null;
+    
+    if (shot && shot.background && scene && speaker) {
+      // Shot config tells us how to pick the background
+      if (shot.background === 'speaker-perspective') {
+        // Use the background from the speaker's seat perspective
+        const speakerSeat = scene.seats[speaker];
+        bgToUse = backgrounds[speakerSeat];  // 'left' or 'right'
+      } else if (shot.background === 'left' || shot.background === 'right') {
+        bgToUse = backgrounds[shot.background];
+      } else if (shot.background === 'wide') {
+        // Future: use a wide shot background
+        bgToUse = backgrounds.left;  // Fallback for now
+      }
+    } else {
+      // No shot config, just use left as default
+      bgToUse = backgrounds.left;
+    }
+    
+    // Draw the selected background
+    if (bgToUse) {
+      if (bgToUse.type === 'video' && bgToUse.data) {
+        ctx.drawImage(bgToUse.data, 0, 0, width, height);
+        return;
+      }
+      if (bgToUse.type === 'image' && bgToUse.data) {
+        ctx.drawImage(bgToUse.data, 0, 0, width, height);
+        return;
+      }
+    }
+    
+    // Fallback: solid dark background
     ctx.fillStyle = '#0a0a0a';
     ctx.fillRect(0, 0, width, height);
   }
 
   // ===== Layer 1: Characters =====
   function drawCharacters() {
-    // Placeholder - will draw character video frames here
-    // For now, nothing to draw
+    const { shot, scene, speaker, listener, videoManager } = currentState;
+    
+    // Need shot config and scene info to draw characters
+    if (!shot || !scene || !videoManager) return;
+    
+    // Determine if we should mirror (speaker on right seat)
+    const speakerSeat = scene.seats[speaker];
+    const shouldMirror = shot.mirrorWhenSpeakerOnRight && speakerSeat === 'right';
+    
+    // Get slots sorted by layer (lower layers drawn first = behind)
+    const slots = Object.values(shot.slots).sort((a, b) => a.layer - b.layer);
+    
+    for (const slot of slots) {
+      // Resolve which character fills this slot
+      const character = resolveRole(slot.role, {
+        speaker,
+        listener,
+        first: scene.first,
+        second: scene.second,
+      });
+      
+      if (!character) continue;
+      
+      // Get character's current state
+      const characterState = character === speaker 
+        ? currentState.speakerState 
+        : currentState.listenerState;
+      
+      // Get video for this character/state/angle
+      const videoPath = getCharacterVideoPath(character, characterState || 'neutral', slot.angle);
+      const video = videoManager.getVideo(videoPath);
+      
+      if (!video) continue;
+      
+      // Calculate position (possibly mirrored)
+      let pos = { ...slot.position };
+      let flipX = slot.flipX;
+      
+      if (shouldMirror) {
+        pos.x = 1 - pos.x;
+        flipX = !flipX;
+      }
+      
+      // Draw the character
+      drawCharacterFrame(video, {
+        position: pos,
+        scale: slot.scale,
+        blur: slot.blur,
+        flipX: flipX,
+      });
+    }
+  }
+  
+  /**
+   * Resolve a role to an actual character name.
+   */
+  function resolveRole(role, context) {
+    switch (role) {
+      case 'speaker': return context.speaker;
+      case 'listener': return context.listener;
+      case 'first': return context.first;
+      case 'second': return context.second;
+      default: return null;
+    }
+  }
+  
+  /**
+   * Get the video path for a character/state/angle combination.
+   */
+  function getCharacterVideoPath(character, state, angle) {
+    // Path format: ../../assets/characters/{char}/states/{state}/video/{angle}.mov
+    // We need to match whatever file exists (.mov, .webm, .mp4)
+    // For now, assume .mov — this should be resolved from manifest later
+    const charLower = character.toLowerCase();
+    const stateLower = state.toLowerCase();
+    return `../../assets/characters/${charLower}/states/${stateLower}/video/${angle}.mov`;
+  }
+  
+  /**
+   * Draw a single character video frame on canvas.
+   * 
+   * @param {HTMLVideoElement} video - Video element to draw from
+   * @param {Object} options - Drawing options
+   * @param {Object} options.position - { x, y } normalized 0-1, anchor is bottom-center
+   * @param {number} options.scale - Size multiplier (1.0 = 70% of canvas height)
+   * @param {number} options.blur - Blur amount in pixels (0 = sharp)
+   * @param {boolean} options.flipX - Mirror horizontally
+   */
+  function drawCharacterFrame(video, { position, scale, blur, flipX }) {
+    if (!video || video.readyState < 2) return;  // Not ready
+    
+    ctx.save();
+    
+    // Calculate target dimensions
+    // Scale 1.0 = character height is BASE_CHARACTER_HEIGHT_RATIO of canvas
+    const targetHeight = height * BASE_CHARACTER_HEIGHT_RATIO * scale;
+    const aspectRatio = video.videoWidth / video.videoHeight;
+    const targetWidth = targetHeight * aspectRatio;
+    
+    // Position is bottom-center of character
+    const drawX = position.x * width - targetWidth / 2;
+    const drawY = position.y * height - targetHeight;
+    
+    // Apply blur if needed
+    if (blur > 0) {
+      ctx.filter = `blur(${blur}px)`;
+    }
+    
+    // Apply horizontal flip if needed
+    if (flipX) {
+      ctx.translate(position.x * width, 0);
+      ctx.scale(-1, 1);
+      ctx.translate(-position.x * width, 0);
+    }
+    
+    // Draw the video frame
+    ctx.drawImage(video, drawX, drawY, targetWidth, targetHeight);
+    
+    ctx.restore();
   }
 
   // ===== Layer 2: Subtitles =====
@@ -115,24 +315,21 @@ export function createRenderer(canvas) {
     // Movie-style subtitles: bottom of screen with outline
     const fontSize = 52;
     const lineHeight = 64;
-    const bottomMargin = height * 0.10; // 10% from bottom
+    const bottomMargin = height * 0.10;
     
-    // Standard subtitle font stack (Arial is the most common for movies/TV)
     ctx.font = `500 ${fontSize}px Arial, Helvetica, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
     
-    // Word wrap for long subtitles
     const maxWidth = width * 0.85;
     const lines = wrapText(currentState.subtitle, maxWidth);
     const totalHeight = lines.length * lineHeight;
     const startY = height - bottomMargin - totalHeight + lineHeight;
     
-    // Draw each line with outline (stroke first, then fill)
     lines.forEach((line, i) => {
       const y = startY + i * lineHeight;
       
-      // Black outline - movie subtitle style
+      // Black outline
       ctx.strokeStyle = '#000';
       ctx.lineWidth = 5;
       ctx.lineJoin = 'round';
@@ -149,8 +346,7 @@ export function createRenderer(canvas) {
 
   // ===== Layer 3: Effects =====
   function drawEffects() {
-    // Placeholder - will draw transitions, filters, etc.
-    // For now, nothing to draw
+    // Placeholder - transitions, filters, etc.
   }
 
   // ===== Helpers =====
@@ -183,9 +379,13 @@ export function createRenderer(canvas) {
   return {
     resize,
     setState,
+    setBackgrounds,
     render,
+    startAnimationLoop,
+    stopAnimationLoop,
     get canvas() { return canvas; },
     get context() { return ctx; },
+    get width() { return width; },
+    get height() { return height; },
   };
 }
-

@@ -161,8 +161,9 @@ Refresh the page and you're right where you left off.
 | `main.js` | Main controller, event handling, playback loop |
 | `config.js` | Timing configuration |
 | `timeline-generator.js` | Generates timeline from parsed events |
-| `audio-manager.js` | Web Audio API wrapper |
-| `canvas-renderer.js` | Canvas rendering (subtitles, future: characters) |
+| `audio-manager.js` | Web Audio API wrapper for gibberish audio |
+| `video-manager.js` | Video element manager for character animations |
+| `canvas-renderer.js` | Canvas rendering (backgrounds, characters, subtitles) |
 | `seeded-random-utility.js` | Deterministic random number generator |
 
 ---

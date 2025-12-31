@@ -701,6 +701,69 @@
     #file-input {
       display: none;
     }
+
+    /* ===== Loading Overlay ===== */
+    .loading-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: var(--surface);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1.5rem;
+      z-index: 50;
+    }
+
+    .loading-overlay.visible {
+      display: flex;
+    }
+
+    .loading-text {
+      font-size: 0.875rem;
+      color: var(--text);
+      text-align: center;
+    }
+
+    .loading-asset {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      font-family: 'SF Mono', 'Consolas', monospace;
+      max-width: 80%;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .loading-progress-container {
+      width: 60%;
+      max-width: 300px;
+    }
+
+    .loading-progress-bar {
+      height: 4px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .loading-progress-fill {
+      height: 100%;
+      background: var(--text);
+      width: 0%;
+      transition: width 0.15s ease-out;
+    }
+
+    .loading-count {
+      font-size: 0.7rem;
+      color: var(--text-dim);
+      margin-top: 0.5rem;
+      text-align: center;
+    }
   </style>
 </head>
 <body>
@@ -754,6 +817,18 @@
       <div class="resize-handle sw" data-corner="sw"></div>
       <div class="resize-handle se" data-corner="se"></div>
       <canvas class="preview-canvas" id="preview-canvas"></canvas>
+      
+      <!-- Loading overlay -->
+      <div class="loading-overlay" id="loading-overlay">
+        <div class="loading-text">Loading assets...</div>
+        <div class="loading-asset" id="loading-asset">—</div>
+        <div class="loading-progress-container">
+          <div class="loading-progress-bar">
+            <div class="loading-progress-fill" id="loading-progress-fill"></div>
+          </div>
+          <div class="loading-count" id="loading-count">0 / 0</div>
+        </div>
+      </div>
       
       <!-- Overlay controls (YouTube-style) -->
       <div class="overlay" id="overlay">

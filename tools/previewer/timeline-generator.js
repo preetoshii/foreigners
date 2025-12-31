@@ -107,16 +107,51 @@ function resolveAudioPath(character, state, manifest) {
 }
 
 /**
+ * Assign seats to characters based on order of first appearance.
+ * First character to speak → 'left' seat (first)
+ * Second character to speak → 'right' seat (second)
+ * 
+ * @param {Array} events - Parsed events
+ * @returns {Object} - { first, second, seats: { characterName: 'left'|'right' } }
+ */
+function assignSeats(events) {
+  const seats = {};
+  let first = null;
+  let second = null;
+  
+  for (const event of events) {
+    if (event.type === 'text' || event.type === 'pause') {
+      const char = event.character;
+      if (char && !seats[char]) {
+        if (!first) {
+          first = char;
+          seats[char] = 'left';
+        } else if (!second) {
+          second = char;
+          seats[char] = 'right';
+          break;  // We have both, stop scanning
+        }
+      }
+    }
+  }
+  
+  return { first, second, seats };
+}
+
+/**
  * Generate a timeline from parsed events.
  * 
  * @param {Object} parsed - Output from parser { seed, events }
  * @param {Object} manifest - Asset manifest
  * @param {Object} audioManager - Audio manager instance (for getting durations)
- * @returns {Object} - Timeline with enriched events
+ * @returns {Object} - Timeline with enriched events and scene info
  */
 export async function generateTimeline(parsed, manifest, audioManager) {
   const { seed, events } = parsed;
   const random = createRandom(seed || 12345);
+  
+  // Assign seats based on order of appearance
+  const { first, second, seats } = assignSeats(events);
   
   // First pass: collect all audio paths we need to load
   const audioPaths = new Set();
@@ -184,12 +219,20 @@ export async function generateTimeline(parsed, manifest, audioManager) {
           entry.audioStart = snappedStart;
           entry.audioDuration = Math.max(0.1, snappedEnd - snappedStart); // Min 100ms
         }
+        
+        // Video offset: random 0-1 value that will be used to pick a start point
+        // Actual start = videoOffset * (videoDuration - eventDuration)
+        // This is seeded, so same script = same video segments every time
+        entry.videoOffset = random.next();
+        
         break;
       }
       
       case 'pause': {
         // Use explicit duration if provided, otherwise default
         entry.duration = event.duration || config.pauseDurationMs;
+        // Video offset for pause events too (seeded random)
+        entry.videoOffset = random.next();
         break;
       }
       
@@ -218,7 +261,14 @@ export async function generateTimeline(parsed, manifest, audioManager) {
   return {
     seed: seed || 12345,
     totalDuration: currentTime,
-    events: timeline
+    events: timeline,
+    
+    // Scene info for shot composition
+    scene: {
+      first,           // First character to appear (static)
+      second,          // Second character to appear (static)
+      seats,           // { characterName: 'left'|'right' }
+    },
   };
 }
 

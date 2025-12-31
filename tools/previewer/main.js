@@ -6,14 +6,20 @@
 
 import { parse } from '../parser/parser.js';
 import { createAudioManager } from './audio-manager.js';
+import { createVideoManager } from './video-manager.js';
 import { generateTimeline } from './timeline-generator.js';
 import { createRenderer } from './canvas-renderer.js';
 import { config } from './config.js';
+import { ots } from '../../shots/index.js';
 
 // ===== State =====
 let manifest = null;
 let audioManager = null;
+let videoManager = null;
 let renderer = null;
+let currentShot = ots;  // Default shot type
+let currentLocation = null;
+let locationBackgrounds = { left: null, right: null };  // Current location backgrounds
 let timeline = null;
 let currentEventIndex = 0;
 let isPlaying = false;
@@ -65,6 +71,12 @@ const debugAudioDuration = document.getElementById('debug-audio-duration');
 const debugFadeDuration = document.getElementById('debug-fade-duration');
 const waveformCtx = debugWaveformCanvas.getContext('2d');
 
+// Loading overlay
+const loadingOverlay = document.getElementById('loading-overlay');
+const loadingAsset = document.getElementById('loading-asset');
+const loadingProgressFill = document.getElementById('loading-progress-fill');
+const loadingCount = document.getElementById('loading-count');
+
 // Waveform playhead state
 let waveformAudioInfo = null;
 let waveformPlayheadAnimId = null;
@@ -106,6 +118,9 @@ async function init() {
 
   // Initialize audio manager
   audioManager = createAudioManager();
+  
+  // Initialize video manager
+  videoManager = createVideoManager();
 
   // Load episode list
   await loadEpisodeList();
@@ -233,7 +248,13 @@ async function handleLoad() {
   const filename = episodeSelect.value;
   if (!filename) return;
 
-  renderer.setState({ subtitle: 'Loading...', isSubtitleEmpty: true });
+  // Show loading overlay
+  loadingOverlay.classList.add('visible');
+  loadingAsset.textContent = 'Parsing script...';
+  loadingProgressFill.style.width = '0%';
+  loadingCount.textContent = '';
+  
+  renderer.setState({ subtitle: '', isSubtitleEmpty: true });
 
   try {
     // Fetch the episode file (cache-bust to pick up script changes)
@@ -254,6 +275,15 @@ async function handleLoad() {
     // Generate timeline
     timeline = await generateTimeline(parsed, manifest, audioManager);
     currentEventIndex = 0;
+
+    // Preload all assets with progress tracking
+    await preloadSceneAssets(timeline);
+    
+    // Hide loading overlay
+    loadingOverlay.classList.remove('visible');
+    
+    // Start continuous render loop (for video animation)
+    renderer.startAnimationLoop();
 
     // Update timeline display
     timelineContent.textContent = JSON.stringify(timeline, null, 2);
@@ -277,6 +307,7 @@ async function handleLoad() {
 
   } catch (e) {
     console.error('Failed to load episode:', e);
+    loadingOverlay.classList.remove('visible');
     renderer.setState({ subtitle: 'Error: ' + e.message, isSubtitleEmpty: true });
   }
 }
@@ -289,11 +320,13 @@ function handlePlayPause() {
     stopRequested = true;
     audioManager.stop();  // Stop current audio and resolve pending Promise
     audioManager.pause(); // Suspend audio context
+    videoManager.pauseAll(); // Freeze all videos
     stopWaveformPlayhead();
     playBtn.innerHTML = PLAY_ICON;
     showOverlay(); // Show overlay when paused
   } else {
     audioManager.resume(); // Resume audio context if it was paused
+    videoManager.resumeAll(); // Resume all videos
     play();
   }
 }
@@ -756,6 +789,154 @@ function updateDotStates() {
   });
 }
 
+// ===== Asset Preloading =====
+
+/**
+ * Preload all assets needed for the scene:
+ * - Character videos for states/angles actually used in this episode
+ * - Background images/videos for locations
+ */
+async function preloadSceneAssets(timeline) {
+  const { scene, events } = timeline;
+  const videoPaths = new Set();
+  
+  // Collect only the states that are actually used in this episode
+  const usedStates = new Map();  // character -> Set of states
+  for (const event of events) {
+    if ((event.type === 'text' || event.type === 'pause') && event.character) {
+      const char = event.character.toLowerCase();
+      if (!usedStates.has(char)) {
+        usedStates.set(char, new Set());
+      }
+      usedStates.get(char).add(event.state || 'neutral');
+    }
+  }
+  
+  const angles = ['front-34', 'back-34'];  // Angles used by OTS
+  
+  // Only load videos for states actually used
+  for (const [charLower, states] of usedStates) {
+    const charData = manifest.characters?.[charLower];
+    if (!charData) continue;
+    
+    for (const stateName of states) {
+      const stateData = charData.states?.[stateName];
+      if (!stateData?.video?.length) continue;
+      
+      for (const angle of angles) {
+        const videoFile = stateData.video.find(f => f.includes(angle));
+        if (videoFile) {
+          videoPaths.add(`../../assets/characters/${charLower}/states/${stateName}/video/${videoFile}`);
+        }
+      }
+    }
+  }
+  
+  // Preload character videos (only those actually used)
+  if (videoPaths.size > 0) {
+    await videoManager.preloadAll([...videoPaths], (loaded, total, currentPath) => {
+      const percent = total > 0 ? (loaded / total) * 100 : 0;
+      loadingProgressFill.style.width = `${percent}%`;
+      loadingCount.textContent = `${loaded} / ${total} videos`;
+      
+      if (currentPath) {
+        // Show just the filename for clarity
+        const filename = currentPath.split('/').pop();
+        const state = currentPath.match(/states\/([^/]+)/)?.[1] || '';
+        const char = currentPath.match(/characters\/([^/]+)/)?.[1] || '';
+        loadingAsset.textContent = `${char}/${state}/${filename}`;
+      } else {
+        loadingAsset.textContent = 'Done!';
+      }
+    });
+  }
+  
+  // Load backgrounds for the first location
+  const firstLocation = timeline.events.find(e => e.type === 'location');
+  if (firstLocation) {
+    loadingAsset.textContent = `backgrounds/${firstLocation.location}`;
+    loadingCount.textContent = 'Loading backgrounds...';
+    await loadLocationBackground(firstLocation.location);
+  }
+}
+
+/**
+ * Load background images/videos for a location (both left and right).
+ */
+async function loadLocationBackground(location) {
+  if (!location) return;
+  if (currentLocation === location && locationBackgrounds.left) return;
+  
+  currentLocation = location;
+  const locData = manifest.locations?.[location];
+  
+  if (!locData || !locData.backgrounds || locData.backgrounds.length === 0) {
+    console.warn(`No backgrounds for location: ${location}`);
+    locationBackgrounds = { left: null, right: null };
+    return;
+  }
+  
+  // Load both left and right backgrounds
+  const loadBg = async (side) => {
+    const bgFile = locData.backgrounds.find(f => f.includes(side));
+    if (!bgFile) return null;
+    
+    const bgPath = `../../assets/locations/${location}/backgrounds/${bgFile}`;
+    const isVideo = /\.(webm|mp4|mov)$/i.test(bgFile);
+    
+    if (isVideo) {
+      return { type: 'video', data: await videoManager.load(bgPath) };
+    } else {
+      const img = new Image();
+      img.src = bgPath;
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = reject;
+      });
+      return { type: 'image', data: img };
+    }
+  };
+  
+  const [left, right] = await Promise.all([loadBg('left'), loadBg('right')]);
+  locationBackgrounds = { left, right };
+  
+  // Pass to renderer
+  renderer.setBackgrounds(locationBackgrounds.left, locationBackgrounds.right);
+}
+
+// ===== Video Seeking =====
+/**
+ * Seek character videos to the correct position based on event's videoOffset.
+ * videoOffset is 0-1, representing where in the available range to start.
+ * actualStart = videoOffset * (videoDuration - eventDuration)
+ */
+function seekVideosForEvent(event, speaker, listener, speakerState, listenerState) {
+  if (!event.videoOffset && event.videoOffset !== 0) return;
+  
+  const eventDurationSec = (event.duration || 0) / 1000;
+  const angles = ['front-34', 'back-34'];
+  
+  // Helper to seek a character's videos
+  const seekCharacter = (character, state) => {
+    if (!character || !state) return;
+    const charLower = character.toLowerCase();
+    const stateLower = state.toLowerCase();
+    
+    for (const angle of angles) {
+      const path = `../../assets/characters/${charLower}/states/${stateLower}/video/${angle}.mov`;
+      const duration = videoManager.getDuration(path);
+      if (duration) {
+        const maxStart = Math.max(0, duration - eventDurationSec);
+        const startTime = event.videoOffset * maxStart;
+        videoManager.seek(path, startTime);
+      }
+    }
+  };
+  
+  seekCharacter(speaker, speakerState);
+  seekCharacter(listener, listenerState);
+}
+
 // ===== Display Updates =====
 function updateDisplay() {
   if (!timeline || currentEventIndex >= timeline.events.length) {
@@ -769,54 +950,96 @@ function updateDisplay() {
   }
 
   const event = timeline.events[currentEventIndex];
+  const { scene } = timeline;
 
   // Find current location (scan backwards)
-  let currentLocation = null;
+  let locationName = null;
   for (let i = currentEventIndex; i >= 0; i--) {
     if (timeline.events[i].type === 'location') {
-      currentLocation = timeline.events[i].location;
+      locationName = timeline.events[i].location;
       break;
     }
   }
 
+  // Determine speaker and listener
+  const speaker = event.character || null;
+  const listener = speaker 
+    ? (speaker === scene.first ? scene.second : scene.first)
+    : null;
+  
+  // Find listener's current state (scan backwards for their last state)
+  let listenerState = 'neutral';
+  if (listener) {
+    for (let i = currentEventIndex; i >= 0; i--) {
+      const e = timeline.events[i];
+      if (e.character === listener && e.state) {
+        listenerState = e.state;
+        break;
+      }
+    }
+  }
+
+  // Base state for all event types
+  const baseState = {
+    location: locationName,
+    scene: scene,
+    shot: currentShot,
+    videoManager: videoManager,
+  };
+
   // Update renderer based on event type
   switch (event.type) {
     case 'text':
+      // Seek videos to the correct random position for this event
+      seekVideosForEvent(event, speaker, listener, event.state || 'neutral', listenerState);
+      
       renderer.setState({
-        location: currentLocation,
-        speaker: event.character,
-        speakerState: event.state,
+        ...baseState,
+        speaker: speaker,
+        speakerState: event.state || 'neutral',
+        listener: listener,
+        listenerState: listenerState,
         subtitle: event.text,
         isSubtitleEmpty: false,
       });
-      updateDebugBar(currentLocation, event.character, event.state);
+      updateDebugBar(locationName, event.character, event.state);
       break;
     case 'pause':
+      // Seek videos for pause events too
+      seekVideosForEvent(event, speaker, listener, event.state || 'neutral', listenerState);
+      
       renderer.setState({
-        location: currentLocation,
+        ...baseState,
         speaker: event.character || null,
+        speakerState: event.state || 'neutral',
+        listener: listener,
+        listenerState: listenerState,
         subtitle: '...',
         isSubtitleEmpty: false,
       });
-      updateDebugBar(currentLocation, event.character, null);
+      updateDebugBar(locationName, event.character, event.state);
       break;
     case 'location':
+      // Load new background when location changes
+      loadLocationBackground(locationName);
       renderer.setState({
-        location: currentLocation,
+        ...baseState,
         speaker: null,
+        listener: null,
         subtitle: null,
         isSubtitleEmpty: true,
       });
-      updateDebugBar(currentLocation, null, null);
+      updateDebugBar(locationName, null, null);
       break;
     default:
       renderer.setState({
-        location: currentLocation,
+        ...baseState,
         speaker: null,
+        listener: null,
         subtitle: '',
         isSubtitleEmpty: true,
       });
-      updateDebugBar(currentLocation, null, null);
+      updateDebugBar(locationName, null, null);
   }
 }
 
