@@ -1,5 +1,16 @@
 {
+  // ============================================================
+  // VIBE-CODE FRIENDLY: Hide scaffolding, show substance
+  // ============================================================
+  // 
+  // Philosophy: You should only see files you'll actually edit.
+  // Hidden files are still there doing their job — you just don't
+  // have to look at build configs, lock files, or React boilerplate.
+  //
+  // ============================================================
+
   "files.exclude": {
+    // Build tooling (npm/Vite internals)
     "studio/node_modules": true,
     "studio/dist": true,
     "studio/.vite": true,
@@ -8,9 +19,15 @@
     "studio/package.json": true,
     "package.json": true,
     "package-lock.json": true,
-    "dumping-ground": true,
+
+    // React scaffolding (ugly boilerplate you never edit)
+    "studio/index.html": true,
+    "studio/src/main.jsx": true,
+
+    // AI/editor config (meta stuff)
     ".cursorrules": true,
+    "claude.md": true,
     ".gitignore": true,
-    "claude.md": true
+
   }
 }
