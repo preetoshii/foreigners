@@ -44,7 +44,7 @@ function scanCharacters() {
 
       characters[charName].states[stateName] = {
         audio: getFilesInDir(audioDir, ['.wav', '.mp3', '.ogg']),
-        video: getFilesInDir(videoDir, ['.webm', '.mp4'])
+        video: getFilesInDir(videoDir, ['.webm', '.mp4', '.mov'])
       };
     }
   }
@@ -52,10 +52,31 @@ function scanCharacters() {
   return characters;
 }
 
+function scanLocations() {
+  const locationsDir = path.join(ASSETS_DIR, 'locations');
+  if (!fs.existsSync(locationsDir)) return {};
+
+  const locations = {};
+  
+  for (const locName of fs.readdirSync(locationsDir)) {
+    const locPath = path.join(locationsDir, locName);
+    if (!fs.statSync(locPath).isDirectory()) continue;
+
+    const backgroundsDir = path.join(locPath, 'backgrounds');
+    
+    locations[locName] = {
+      backgrounds: getFilesInDir(backgroundsDir, ['.jpg', '.jpeg', '.png', '.webm', '.mp4'])
+    };
+  }
+
+  return locations;
+}
+
 function generateManifest() {
   const manifest = {
     generated: new Date().toISOString(),
-    characters: scanCharacters()
+    characters: scanCharacters(),
+    locations: scanLocations()
   };
 
   fs.writeFileSync(OUTPUT_FILE, JSON.stringify(manifest, null, 2));

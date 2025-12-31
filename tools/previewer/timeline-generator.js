@@ -9,7 +9,7 @@
  * avoiding mid-syllable cuts for more natural playback.
  */
 
-import { createRandom } from './seeded-random.js';
+import { createRandom } from './seeded-random-utility.js';
 import { config } from './config.js';
 
 // How far to search for low-energy points (seconds)

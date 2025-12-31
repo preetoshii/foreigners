@@ -5,9 +5,9 @@
  */
 
 import { parse } from '../parser/parser.js';
-import { createAudioManager } from './audio.js';
-import { generateTimeline } from './timeline.js';
-import { createRenderer } from './renderer.js';
+import { createAudioManager } from './audio-manager.js';
+import { generateTimeline } from './timeline-generator.js';
+import { createRenderer } from './canvas-renderer.js';
 import { config } from './config.js';
 
 // ===== State =====

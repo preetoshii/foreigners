@@ -160,10 +160,10 @@ Refresh the page and you're right where you left off.
 | `index.html` | UI structure and styles |
 | `main.js` | Main controller, event handling, playback loop |
 | `config.js` | Timing configuration |
-| `timeline.js` | Generates timeline from parsed events |
-| `audio.js` | Web Audio API wrapper |
-| `renderer.js` | Canvas rendering (subtitles, future: characters) |
-| `seeded-random.js` | Deterministic random number generator |
+| `timeline-generator.js` | Generates timeline from parsed events |
+| `audio-manager.js` | Web Audio API wrapper |
+| `canvas-renderer.js` | Canvas rendering (subtitles, future: characters) |
+| `seeded-random-utility.js` | Deterministic random number generator |
 
 ---
 

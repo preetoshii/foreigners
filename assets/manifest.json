@@ -1,5 +1,5 @@
 {
-  "generated": "2025-12-30T20:23:53.018Z",
+  "generated": "2025-12-31T15:44:08.551Z",
   "characters": {
     "parth": {
       "states": {
@@ -8,8 +8,8 @@
             "gibberish.wav"
           ],
           "video": [
-            "back-34.webm",
-            "front-34.webm"
+            "back-34.mov",
+            "front-34.mov"
           ]
         },
         "pleased": {
@@ -17,8 +17,8 @@
             "gibberish.wav"
           ],
           "video": [
-            "back-34.webm",
-            "front-34.webm"
+            "back-34.mov",
+            "front-34.mov"
           ]
         },
         "upset": {
@@ -26,8 +26,8 @@
             "gibberish.wav"
           ],
           "video": [
-            "back-34.webm",
-            "front-34.webm"
+            "back-34.mov",
+            "front-34.mov"
           ]
         }
       }
@@ -39,8 +39,8 @@
             "gibberish.wav"
           ],
           "video": [
-            "back-34.webm",
-            "front-34.webm"
+            "back-34.mov",
+            "front-34.mov"
           ]
         },
         "pleased": {
@@ -48,8 +48,8 @@
             "gibberish.wav"
           ],
           "video": [
-            "back-34.webm",
-            "front-34.webm"
+            "back-34.mov",
+            "front-34.mov"
           ]
         },
         "upset": {
@@ -57,11 +57,19 @@
             "gibberish.wav"
           ],
           "video": [
-            "back-34.webm",
-            "front-34.webm"
+            "back-34.mov",
+            "front-34.mov"
           ]
         }
       }
+    }
+  },
+  "locations": {
+    "kitchen": {
+      "backgrounds": [
+        "left.png",
+        "right.png"
+      ]
     }
   }
 }
