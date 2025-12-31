@@ -9,12 +9,23 @@
 ## Structure
 
 ```
-studio/              # Main browser app (Previewer, future: Shot Composer)
-  index.html
-  main.js
-  styles/            # CSS
-  core/              # Engine: renderer, audio, video, timeline
-  utils/             # Config, seeded random
+studio/              # Main React app (Previewer, future: Shot Composer)
+  index.html         # React entry point
+  package.json       # Dependencies
+  vite.config.js     # Build config
+  src/               # React components
+    App.jsx
+    previewer/       # Previewer tab
+    components/      # Shared components
+    hooks/           # Custom hooks
+  core/              # Vanilla JS engine (shared)
+    canvas-renderer.js
+    audio-manager.js
+    video-manager.js
+    timeline-generator.js
+  utils/             # Vanilla JS utilities
+    config.js
+    seeded-random-utility.js
 
 tools/               # CLI/build tools
   parser/            # FSL → JSON events
@@ -30,9 +41,15 @@ docs/                # FSL syntax, other docs
 ## Commands
 
 ```bash
-# Serve studio (from project root)
-python3 -m http.server 8001
-# Then open: http://localhost:8001/studio/
+# Start Studio (from project root)
+npm start
+# Open: http://localhost:4242/
+
+# Or manually
+cd studio && npm run dev
+
+# Production build
+npm run build
 
 # Regenerate asset manifest
 node tools/generate-manifest.js

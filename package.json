@@ -1,0 +1,10 @@
+{
+  "name": "foreigners",
+  "private": true,
+  "description": "Root package.json exists solely so you can run 'npm start' from project root to launch Studio",
+  "scripts": {
+    "start": "cd studio && npm run dev",
+    "build": "cd studio && npm run build"
+  }
+}
+

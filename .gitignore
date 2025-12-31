@@ -4,4 +4,8 @@ dumping-ground/
 
 # Node
 node_modules/
+package-lock.json
 
+# Studio build artifacts
+studio/dist/
+studio/.vite/

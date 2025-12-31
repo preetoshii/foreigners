@@ -16,7 +16,7 @@
   --header-height: 56px;
 }
 
-html, body {
+html, body, #root {
   height: 100%;
 }
 
@@ -205,7 +205,7 @@ main {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  display: none; /* Hidden until episode loaded */
+  display: none;
   align-items: center;
   justify-content: center;
   gap: 1.5rem;
@@ -536,7 +536,6 @@ main {
   word-wrap: break-word;
   margin: 0;
   overflow: auto;
-  /* Hide scrollbar but keep scroll */
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
@@ -686,11 +685,6 @@ main {
   opacity: 1;
 }
 
-/* ===== Hidden File Input ===== */
-#file-input {
-  display: none;
-}
-
 /* ===== Loading Overlay ===== */
 .loading-overlay {
   position: absolute;
@@ -753,4 +747,3 @@ main {
   margin-top: 0.5rem;
   text-align: center;
 }
-

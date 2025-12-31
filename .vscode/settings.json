@@ -1,7 +1,16 @@
 {
   "files.exclude": {
+    "studio/node_modules": true,
+    "studio/dist": true,
+    "studio/.vite": true,
+    "studio/package-lock.json": true,
+    "studio/vite.config.js": true,
+    "studio/package.json": true,
+    "package.json": true,
+    "package-lock.json": true,
+    "dumping-ground": true,
     ".cursorrules": true,
+    ".gitignore": true,
     "claude.md": true
   }
 }
-
