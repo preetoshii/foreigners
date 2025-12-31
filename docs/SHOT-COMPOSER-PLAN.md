@@ -4,47 +4,139 @@
 
 ## What Is It?
 
-A tool to visually compose shots instead of manually writing JS config objects. You'll:
-1. See a live preview canvas
-2. Drag characters to position them
-3. Adjust scale, blur, layers with sliders
-4. Copy the generated config code
+A tool to visually compose shots instead of manually writing JS config objects. Think minimal Photoshop for shot layout.
 
-## Why?
+---
 
-Shot configs like `shots/ots.js` have many numeric values:
-- Character positions (x, y as 0-1 normalized)
-- Scale factors
-- Blur amounts
-- Layer ordering
+## Navigation
 
-Editing these blind is tedious. A visual tool lets you see changes in real-time.
+Shot Composer is a **tab** in Studio, alongside Previewer:
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  [ Previewer ]  [ Shot Composer ]                       │
+├─────────────────────────────────────────────────────────┤
+│                                                         │
+│                    (tab content)                        │
+│                                                         │
+└─────────────────────────────────────────────────────────┘
+```
+
+---
+
+## Two Views
+
+### 1. Shot Grid (default view)
+
+All shots displayed as a grid of visual thumbnails:
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  [ Previewer ]  [ Shot Composer ]                       │
+├─────────────────────────────────────────────────────────┤
+│                                                         │
+│   ┌─────────┐  ┌─────────┐  ┌─────────┐  ┌─────────┐   │
+│   │         │  │         │  │         │  │    +    │   │
+│   │   OTS   │  │Two-Shot │  │ Single  │  │   New   │   │
+│   │         │  │         │  │         │  │         │   │
+│   └─────────┘  └─────────┘  └─────────┘  └─────────┘   │
+│                                                         │
+└─────────────────────────────────────────────────────────┘
+```
+
+Each thumbnail shows:
+- Shot name
+- Visual preview of character positions (using placeholder assets)
+
+Click a thumbnail → opens Editor view.
+
+### 2. Shot Editor (after clicking a shot)
+
+Full editing interface:
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  [← Back to Grid]                       [Copy Config]   │
+├────────────────────────────┬────────────────────────────┤
+│                            │  SPEAKER                   │
+│                            │  ─────────────────────     │
+│      Canvas Preview        │  X: [=====|====] 0.70      │
+│         (large)            │  Y: [=====|====] 0.50      │
+│                            │  Scale: [===|=====] 1.0    │
+│   ← drag characters →      │  Blur:  [|=========] 0     │
+│                            │  Layer: [2 ▼]              │
+│                            │  Flip:  [  ] ☐             │
+│                            │                            │
+│                            │  LISTENER                  │
+│                            │  ─────────────────────     │
+│                            │  X: [==|=======] 0.20      │
+│                            │  Y: [=====|====] 0.60      │
+│                            │  Scale: [=====|===] 1.3    │
+│                            │  Blur:  [====|====] 10     │
+│                            │  Layer: [1 ▼]              │
+│                            │  Flip:  [  ] ☐             │
+├────────────────────────────┴────────────────────────────┤
+│  // Generated config (always visible)                   │
+│  export const ots = {                                   │
+│    name: 'Over the Shoulder',                           │
+│    slots: { speaker: {...}, listener: {...} }           │
+│  };                                                     │
+└─────────────────────────────────────────────────────────┘
+```
+
+---
+
+## Placeholder Assets
+
+For the visual previews, we need placeholder character images. These are configured in:
+
+**`studio/utils/config.js`** (add to existing config):
+
+```javascript
+export const COMPOSER_CONFIG = {
+  // Default placeholder images for Shot Composer
+  placeholders: {
+    speaker: '/assets/characters/preet/states/neutral/video/front-34.webm',
+    listener: '/assets/characters/parth/states/neutral/video/front-34.webm',
+  },
+  // Or use static images if we add them:
+  // placeholders: {
+  //   speaker: '/assets/placeholders/person-a.png',
+  //   listener: '/assets/placeholders/person-b.png',
+  // },
+};
+```
+
+The composer extracts the first frame from videos (or uses static PNGs if provided).
 
 ---
 
 ## Features
 
-### MVP (what we're building)
+### MVP
 
-- [ ] **Shot selector** — Dropdown to load existing shots from `shots/`
-- [ ] **Canvas preview** — Shows shot with placeholder characters
-- [ ] **Draggable characters** — Click and drag to reposition
-- [ ] **Property panel** — Sliders for:
-  - Position X/Y (or drag on canvas)
+- [ ] **Tab navigation** — Switch between Previewer and Composer
+- [ ] **Shot grid** — Visual thumbnails of all shots
+- [ ] **Shot editor** — Click thumbnail to open
+- [ ] **Canvas preview** — Large preview with placeholder characters
+- [ ] **Drag to position** — Click and drag characters on canvas
+- [ ] **Property panel** — Sliders/inputs for:
+  - Position X (0-1, normalized)
+  - Position Y (0-1, normalized)
   - Scale (0.5 - 2.0)
   - Blur (0 - 20px)
   - Layer order (0, 1, 2)
-  - Flip/mirror toggle
-- [ ] **Config output** — Shows generated JS code
+  - Flip toggle
+- [ ] **Config output** — Always visible, shows generated JS
 - [ ] **Copy button** — Copies config to clipboard
 
 ### Not in MVP
 
-- Background selection (use default)
-- Multiple character slots beyond 2
-- Save directly to files (copy-paste instead)
+- Background selection
+- More than 2 character slots
+- Direct file saving (copy-paste workflow instead)
 - Undo/redo
-- Presets
+- Creating new shots (edit existing only)
 
 ---
 
@@ -54,7 +146,7 @@ The Shot Composer will **NOT** write files directly.
 
 Instead:
 1. Edit visually in the Composer
-2. See generated config in a code panel
+2. See generated config in the output panel
 3. Click "Copy Config"
 4. Manually paste into `shots/yourshot.js`
 
@@ -62,54 +154,26 @@ This keeps it simple—no file system permissions, no accidental overwrites.
 
 ---
 
-## UI Layout
-
-```
-┌─────────────────────────────────────────────────────────┐
-│  [Shot: OTS ▼]                          [Copy Config]   │
-├────────────────────────────┬────────────────────────────┤
-│                            │  SPEAKER                   │
-│                            │  ────────                  │
-│      Canvas Preview        │  Position: [0.7] [0.5]     │
-│                            │  Scale:    [====|===] 1.0  │
-│   (drag characters here)   │  Blur:     [|=========] 0  │
-│                            │  Layer:    [2 ▼]           │
-│                            │  Flip:     [ ] ☐           │
-│                            │                            │
-│                            │  LISTENER                  │
-│                            │  ────────                  │
-│                            │  Position: [0.2] [0.6]     │
-│                            │  Scale:    [======|=] 1.3  │
-│                            │  Blur:     [====|====] 10  │
-│                            │  Layer:    [1 ▼]           │
-├────────────────────────────┴────────────────────────────┤
-│  // Generated config                                    │
-│  export const myShot = {                                │
-│    name: 'My Shot',                                     │
-│    slots: { speaker: {...}, listener: {...} }           │
-│  };                                                     │
-└─────────────────────────────────────────────────────────┘
-```
-
----
-
 ## File Structure
 
 ```
 studio/src/
-├── App.jsx                  # Add tab routing
+├── App.jsx                  # Tab routing
 ├── components/
-│   ├── TabNav.jsx           # Tab navigation (Previewer | Composer)
-│   └── ...
+│   └── TabNav.jsx           # Tab navigation component
+│
+├── previewer/
+│   └── Previewer.jsx        # (existing)
 │
 └── composer/                # NEW
-    ├── Composer.jsx         # Main view, orchestrates everything
-    ├── ComposerCanvas.jsx   # Preview canvas with draggable characters
+    ├── Composer.jsx         # Main view (grid or editor)
+    ├── ShotGrid.jsx         # Grid of shot thumbnails
+    ├── ShotThumbnail.jsx    # Individual thumbnail card
+    ├── ShotEditor.jsx       # Full editor view
+    ├── EditorCanvas.jsx     # Large canvas with draggable chars
     ├── PropertyPanel.jsx    # Sidebar with sliders
-    ├── ShotSelector.jsx     # Dropdown to pick/create shots
-    ├── ConfigOutput.jsx     # Shows generated code
-    ├── DraggableCharacter.jsx  # Individual draggable element
-    └── useComposerState.js  # State management hook
+    ├── ConfigOutput.jsx     # Code output panel
+    └── useComposerState.js  # State management
 ```
 
 ---
@@ -128,39 +192,27 @@ Add to `studio/package.json`:
 
 **Why @dnd-kit?**
 - Lightweight (~15KB)
-- Designed for drag-and-drop
+- Designed specifically for drag-and-drop
 - Works well with React
-- No extra animation library needed for basic drag
-
-Framer Motion (~50KB) not needed for MVP—CSS transitions are enough.
+- No extra animation library needed
 
 ---
 
-## Data Flow
+## State Shape
 
-```
-┌─────────────┐    drag/slider    ┌─────────────────┐
-│  UI Input   │ ────────────────> │  Composer State │
-└─────────────┘                   └────────┬────────┘
-                                           │
-                    ┌──────────────────────┼──────────────────────┐
-                    │                      │                      │
-                    ▼                      ▼                      ▼
-            ┌──────────────┐      ┌──────────────┐      ┌──────────────┐
-            │    Canvas    │      │   Property   │      │    Config    │
-            │   Preview    │      │    Panel     │      │    Output    │
-            └──────────────┘      └──────────────┘      └──────────────┘
-```
-
-State shape:
 ```javascript
 {
-  shotName: 'ots',
-  slots: {
+  // Current view
+  view: 'grid' | 'editor',
+  
+  // Which shot is being edited (null in grid view)
+  editingShot: 'ots' | 'two-shot' | null,
+  
+  // Edited values (starts as copy of shot config)
+  editedSlots: {
     speaker: { x: 0.7, y: 0.5, scale: 1.0, blur: 0, layer: 2, flip: false },
     listener: { x: 0.2, y: 0.6, scale: 1.3, blur: 10, layer: 1, flip: false }
-  },
-  // backgrounds not editable in MVP
+  }
 }
 ```
 
@@ -169,58 +221,47 @@ State shape:
 ## Implementation Steps
 
 ### Step 1: Tab Navigation
-- [ ] Install `react-router-dom`
 - [ ] Create `TabNav.jsx` component
-- [ ] Update `App.jsx` with routes
-- [ ] Previewer at `/` 
-- [ ] Composer at `/composer`
+- [ ] Update `App.jsx` with conditional rendering
+- [ ] Previewer and Composer as peer tabs
+- [ ] Style tabs to match existing UI
 
-### Step 2: Basic Composer Shell
-- [ ] Create `Composer.jsx` with layout
-- [ ] Create `useComposerState.js` hook
-- [ ] Load shot configs from `shots/`
-- [ ] Create `ShotSelector.jsx` dropdown
+### Step 2: Shot Grid
+- [ ] Create `Composer.jsx` shell
+- [ ] Create `ShotGrid.jsx`
+- [ ] Load shot configs from `shots/index.js`
+- [ ] Create `ShotThumbnail.jsx` with mini canvas preview
+- [ ] Extract first frame from placeholder videos
 
-### Step 3: Canvas Preview
-- [ ] Create `ComposerCanvas.jsx`
+### Step 3: Shot Editor Shell
+- [ ] Create `ShotEditor.jsx`
+- [ ] "Back to Grid" navigation
+- [ ] Layout: canvas left, property panel right, config below
+
+### Step 4: Editor Canvas
+- [ ] Create `EditorCanvas.jsx`
 - [ ] Draw placeholder characters at positions
-- [ ] Use static images (no video needed)
-
-### Step 4: Drag and Drop
 - [ ] Install `@dnd-kit/core`
-- [ ] Create `DraggableCharacter.jsx`
+- [ ] Make characters draggable
 - [ ] Convert pixel drag to normalized 0-1 coordinates
-- [ ] Update state on drag end
 
 ### Step 5: Property Panel
 - [ ] Create `PropertyPanel.jsx`
-- [ ] Add sliders for scale, blur
-- [ ] Add layer dropdown
-- [ ] Add flip toggle
-- [ ] Sync with canvas preview
+- [ ] Sliders for X, Y, Scale, Blur
+- [ ] Dropdown for Layer
+- [ ] Checkbox for Flip
+- [ ] Two-way sync with canvas
 
 ### Step 6: Config Output
 - [ ] Create `ConfigOutput.jsx`
 - [ ] Generate JS code from state
-- [ ] Add "Copy" button with clipboard API
-- [ ] Syntax highlighting (optional)
+- [ ] "Copy Config" button with clipboard API
+- [ ] Success feedback on copy
 
 ### Step 7: Polish
 - [ ] Style to match Previewer aesthetic
-- [ ] Add keyboard shortcuts
+- [ ] Hover states, transitions
 - [ ] Test with all existing shots
-
----
-
-## Placeholder Characters
-
-For the preview canvas, we need static placeholder images. Options:
-
-1. **Use first frame of existing videos** — Extract via canvas
-2. **Create simple silhouettes** — Generic person shapes
-3. **Use actual character thumbnails** — If we add them to assets
-
-For MVP: Extract first frame from a neutral video programmatically.
 
 ---
 
@@ -228,10 +269,11 @@ For MVP: Extract first frame from a neutral video programmatically.
 
 Done when:
 - [ ] Can switch between Previewer and Composer tabs
-- [ ] Can load any existing shot config
-- [ ] Can drag characters to new positions
-- [ ] Can adjust scale/blur/layer via sliders
-- [ ] Generated config matches expected format
+- [ ] Grid shows all shots with visual thumbnails
+- [ ] Clicking thumbnail opens editor
+- [ ] Can drag characters to new positions on canvas
+- [ ] Sliders update canvas in real-time
+- [ ] Config output updates live as you edit
 - [ ] Copy button works
 - [ ] Pasting into `shots/x.js` creates working shot
 
@@ -239,9 +281,8 @@ Done when:
 
 ## Open Questions
 
-1. **Mirroring** — OTS mirrors based on speaker seat. Show both states? Toggle?
-2. **Backgrounds** — Show background in preview? Which one?
-3. **New shots** — Start from blank or duplicate existing?
+1. **Mirroring** — OTS mirrors based on speaker seat. Show toggle for both states?
+2. **Backgrounds** — Show a background in preview? Which one?
+3. **New shots** — Add "New Shot" card to grid for creating from scratch?
 
 These can be decided during implementation.
-
