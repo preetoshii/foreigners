@@ -5,6 +5,21 @@
  * Renders at a fixed internal resolution (1920x1080) and lets CSS scale.
  * This makes the canvas behave like a video - everything scales proportionally.
  * 
+ * FRAME-PERFECT RENDERING (see RENDERING.md for details):
+ * We use two techniques to eliminate ALL flickering:
+ * 
+ * 1. ImageBitmap (Frame Capture)
+ *    - Video frames might not be decoded when we try to draw them
+ *    - createImageBitmap() waits for decode, gives us a guaranteed-ready image
+ *    - Essential after seeking or state changes
+ * 
+ * 2. Offscreen Buffer (Double Buffering)
+ *    - We draw all layers to a hidden canvas first
+ *    - Only copy to visible canvas when frame is complete
+ *    - User never sees partial frames
+ * 
+ * Together = bulletproof. Canvas behaves exactly like a rasterized video.
+ * 
  * Layers (drawn in order):
  *   0. Background - location visuals (image or video)
  *   1. Characters - character video frames (sorted by slot layer)
@@ -29,6 +44,19 @@ export function createRenderer(canvas) {
   // Use fixed dimensions for all rendering
   const width = BASE_WIDTH;
   const height = BASE_HEIGHT;
+  
+  // ===== OFFSCREEN BUFFER (Double Buffering) =====
+  // We draw everything here first, then copy to visible canvas.
+  // This prevents users from seeing partial frames during compositing.
+  const buffer = document.createElement('canvas');
+  buffer.width = BASE_WIDTH;
+  buffer.height = BASE_HEIGHT;
+  const bufferCtx = buffer.getContext('2d');
+  
+  // ===== CAPTURED FRAMES (ImageBitmap) =====
+  // Video frames captured with createImageBitmap() — guaranteed decoded and ready.
+  // Keys are video paths, values are ImageBitmap objects.
+  let capturedFrames = new Map();
   
   // Cached backgrounds (left and right)
   let backgrounds = { left: null, right: null };
@@ -85,9 +113,9 @@ export function createRenderer(canvas) {
     if (isAnimating) return;
     isAnimating = true;
     
-    function loop() {
+    async function loop() {
       if (!isAnimating) return;
-      render();
+      await render();
       animationId = requestAnimationFrame(loop);
     }
     loop();
@@ -104,61 +132,169 @@ export function createRenderer(canvas) {
     }
   }
 
+  // ===== FRAME CAPTURE (ImageBitmap) =====
+  
   /**
-   * Main render function - draws all layers
+   * Capture video frames as ImageBitmaps.
+   * This ensures frames are fully decoded before we try to draw them.
+   * Essential for preventing flicker after seeking or state changes.
+   * 
+   * @returns {Promise<Map>} Map of video paths to ImageBitmap objects
    */
-  function render() {
-    ctx.clearRect(0, 0, width, height);
+  async function captureVideoFrames() {
+    const { shot, scene, speaker, listener, videoManager } = currentState;
     
-    drawBackground();
-    drawCharacters();
-    drawSubtitles();
-    drawEffects();
+    if (!shot || !scene || !videoManager) {
+      capturedFrames.clear();
+      return;
+    }
+    
+    const newFrames = new Map();
+    const capturePromises = [];
+    
+    // Capture character video frames
+    for (const slot of Object.values(shot.slots)) {
+      const character = resolveRole(slot.role, {
+        speaker,
+        listener,
+        first: scene.first,
+        second: scene.second,
+      });
+      
+      if (!character) continue;
+      
+      const characterState = character === speaker 
+        ? currentState.speakerState 
+        : currentState.listenerState;
+      
+      const videoPath = getCharacterVideoPath(character, characterState || 'neutral', slot.angle);
+      const video = videoManager.getVideo(videoPath);
+      
+      if (video && video.readyState >= 2) {
+        // Capture this frame
+        const promise = createImageBitmap(video)
+          .then(bitmap => {
+            newFrames.set(videoPath, bitmap);
+          })
+          .catch(() => {
+            // Frame not ready yet, will use video directly as fallback
+          });
+        capturePromises.push(promise);
+      }
+    }
+    
+    // Capture background video frame if applicable
+    const bgToUse = getActiveBackground();
+    if (bgToUse && bgToUse.type === 'video' && bgToUse.data && bgToUse.data.readyState >= 2) {
+      const bgKey = '__background__';
+      const promise = createImageBitmap(bgToUse.data)
+        .then(bitmap => {
+          newFrames.set(bgKey, bitmap);
+        })
+        .catch(() => {});
+      capturePromises.push(promise);
+    }
+    
+    // Wait for all captures to complete
+    await Promise.all(capturePromises);
+    
+    // Clean up old frames
+    for (const bitmap of capturedFrames.values()) {
+      bitmap.close();  // Release GPU memory
+    }
+    
+    capturedFrames = newFrames;
+  }
+
+  /**
+   * Main render function - draws all layers using double buffering.
+   * 
+   * Pipeline:
+   * 1. Capture video frames (ImageBitmap) - guarantees frames are ready
+   * 2. Composite all layers to offscreen buffer
+   * 3. Copy complete frame to visible canvas (atomic, no partial frames)
+   */
+  async function render() {
+    // Step 1: Capture video frames (ensures they're decoded)
+    await captureVideoFrames();
+    
+    // Step 2: Composite to offscreen buffer
+    bufferCtx.clearRect(0, 0, width, height);
+    
+    drawBackground(bufferCtx);
+    drawCharacters(bufferCtx);
+    drawSubtitles(bufferCtx);
+    drawEffects(bufferCtx);
+    
+    // Step 3: Copy complete frame to visible canvas (atomic operation)
+    ctx.clearRect(0, 0, width, height);
+    ctx.drawImage(buffer, 0, 0);
   }
 
   // ===== Layer 0: Background =====
-  function drawBackground() {
+  
+  /**
+   * Get the currently active background based on shot config and speaker.
+   * Used by both frame capture and drawing.
+   */
+  function getActiveBackground() {
     const { shot, scene, speaker } = currentState;
     
-    // Determine which background to use based on shot config and speaker
-    let bgToUse = null;
-    
     if (shot && shot.background && scene && speaker) {
-      // Shot config tells us how to pick the background
       if (shot.background === 'speaker-perspective') {
-        // Use the background from the speaker's seat perspective
         const speakerSeat = scene.seats[speaker];
-        bgToUse = backgrounds[speakerSeat];  // 'left' or 'right'
+        return backgrounds[speakerSeat];
       } else if (shot.background === 'left' || shot.background === 'right') {
-        bgToUse = backgrounds[shot.background];
+        return backgrounds[shot.background];
       } else if (shot.background === 'wide') {
-        // Future: use a wide shot background
-        bgToUse = backgrounds.left;  // Fallback for now
+        return backgrounds.left;  // Fallback for now
       }
-    } else {
-      // No shot config, just use left as default
-      bgToUse = backgrounds.left;
     }
     
-    // Draw the selected background
+    return backgrounds.left;  // Default
+  }
+  
+  /**
+   * Draw background layer.
+   * Uses captured ImageBitmap for video backgrounds (flicker-free).
+   */
+  function drawBackground(targetCtx) {
+    const bgToUse = getActiveBackground();
+    
     if (bgToUse) {
-      if (bgToUse.type === 'video' && bgToUse.data) {
-        ctx.drawImage(bgToUse.data, 0, 0, width, height);
-        return;
+      // For video backgrounds, prefer captured frame (guaranteed ready)
+      if (bgToUse.type === 'video') {
+        const capturedBg = capturedFrames.get('__background__');
+        if (capturedBg) {
+          targetCtx.drawImage(capturedBg, 0, 0, width, height);
+          return;
+        }
+        // Fallback to video element directly
+        if (bgToUse.data && bgToUse.data.readyState >= 2) {
+          targetCtx.drawImage(bgToUse.data, 0, 0, width, height);
+          return;
+        }
       }
+      
+      // Image background
       if (bgToUse.type === 'image' && bgToUse.data) {
-        ctx.drawImage(bgToUse.data, 0, 0, width, height);
+        targetCtx.drawImage(bgToUse.data, 0, 0, width, height);
         return;
       }
     }
     
     // Fallback: solid dark background
-    ctx.fillStyle = '#0a0a0a';
-    ctx.fillRect(0, 0, width, height);
+    targetCtx.fillStyle = '#0a0a0a';
+    targetCtx.fillRect(0, 0, width, height);
   }
 
   // ===== Layer 1: Characters =====
-  function drawCharacters() {
+  
+  /**
+   * Draw all character layers.
+   * Uses captured ImageBitmaps for flicker-free rendering.
+   */
+  function drawCharacters(targetCtx) {
     const { shot, scene, speaker, listener, videoManager } = currentState;
     
     // Need shot config and scene info to draw characters
@@ -187,11 +323,19 @@ export function createRenderer(canvas) {
         ? currentState.speakerState 
         : currentState.listenerState;
       
-      // Get video for this character/state/angle
+      // Get video path and try to use captured frame
       const videoPath = getCharacterVideoPath(character, characterState || 'neutral', slot.angle);
+      
+      // Prefer captured ImageBitmap (guaranteed ready, no flicker)
+      const capturedFrame = capturedFrames.get(videoPath);
       const video = videoManager.getVideo(videoPath);
       
-      if (!video) continue;
+      // Use captured frame if available, otherwise fall back to video element
+      const frameSource = capturedFrame || video;
+      if (!frameSource) continue;
+      
+      // For video fallback, check readiness
+      if (!capturedFrame && video && video.readyState < 2) continue;
       
       // Calculate position (possibly mirrored)
       let pos = { ...slot.position };
@@ -203,11 +347,14 @@ export function createRenderer(canvas) {
       }
       
       // Draw the character
-      drawCharacterFrame(video, {
+      drawCharacterFrame(targetCtx, frameSource, {
         position: pos,
         scale: slot.scale,
         blur: slot.blur,
         flipX: flipX,
+        // For ImageBitmap, dimensions come from width/height
+        sourceWidth: capturedFrame ? capturedFrame.width : video.videoWidth,
+        sourceHeight: capturedFrame ? capturedFrame.height : video.videoHeight,
       });
     }
   }
@@ -238,24 +385,27 @@ export function createRenderer(canvas) {
   }
   
   /**
-   * Draw a single character video frame on canvas.
+   * Draw a single character frame on canvas.
    * 
-   * @param {HTMLVideoElement} video - Video element to draw from
+   * @param {CanvasRenderingContext2D} targetCtx - Canvas context to draw to
+   * @param {ImageBitmap|HTMLVideoElement} source - Frame source (ImageBitmap preferred)
    * @param {Object} options - Drawing options
    * @param {Object} options.position - { x, y } normalized 0-1, anchor is bottom-center
    * @param {number} options.scale - Size multiplier (1.0 = 70% of canvas height)
    * @param {number} options.blur - Blur amount in pixels (0 = sharp)
    * @param {boolean} options.flipX - Mirror horizontally
+   * @param {number} options.sourceWidth - Width of source (for aspect ratio)
+   * @param {number} options.sourceHeight - Height of source (for aspect ratio)
    */
-  function drawCharacterFrame(video, { position, scale, blur, flipX }) {
-    if (!video || video.readyState < 2) return;  // Not ready
+  function drawCharacterFrame(targetCtx, source, { position, scale, blur, flipX, sourceWidth, sourceHeight }) {
+    if (!source) return;
     
-    ctx.save();
+    targetCtx.save();
     
     // Calculate target dimensions
     // Scale 1.0 = character height is BASE_CHARACTER_HEIGHT_RATIO of canvas
     const targetHeight = height * BASE_CHARACTER_HEIGHT_RATIO * scale;
-    const aspectRatio = video.videoWidth / video.videoHeight;
+    const aspectRatio = sourceWidth / sourceHeight;
     const targetWidth = targetHeight * aspectRatio;
     
     // Position is bottom-center of character
@@ -264,27 +414,31 @@ export function createRenderer(canvas) {
     
     // Apply blur if needed
     if (blur > 0) {
-      ctx.filter = `blur(${blur}px)`;
+      targetCtx.filter = `blur(${blur}px)`;
     }
     
     // Apply horizontal flip if needed
     if (flipX) {
-      ctx.translate(position.x * width, 0);
-      ctx.scale(-1, 1);
-      ctx.translate(-position.x * width, 0);
+      targetCtx.translate(position.x * width, 0);
+      targetCtx.scale(-1, 1);
+      targetCtx.translate(-position.x * width, 0);
     }
     
-    // Draw the video frame
-    ctx.drawImage(video, drawX, drawY, targetWidth, targetHeight);
+    // Draw the frame (works for both ImageBitmap and HTMLVideoElement)
+    targetCtx.drawImage(source, drawX, drawY, targetWidth, targetHeight);
     
-    ctx.restore();
+    targetCtx.restore();
   }
 
   // ===== Layer 2: Subtitles =====
-  function drawSubtitles() {
+  
+  /**
+   * Draw subtitles layer.
+   */
+  function drawSubtitles(targetCtx) {
     if (!currentState.subtitle) return;
     
-    ctx.save();
+    targetCtx.save();
     
     const centerX = width / 2;
     
@@ -294,21 +448,21 @@ export function createRenderer(canvas) {
       const fontSize = 36;
       const lineHeight = 48;
       
-      ctx.font = `400 ${fontSize}px "Instrument Sans", system-ui, sans-serif`;
-      ctx.fillStyle = '#666';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
+      targetCtx.font = `400 ${fontSize}px "Instrument Sans", system-ui, sans-serif`;
+      targetCtx.fillStyle = '#666';
+      targetCtx.textAlign = 'center';
+      targetCtx.textBaseline = 'middle';
       
       const maxWidth = width * 0.8;
-      const lines = wrapText(currentState.subtitle, maxWidth);
+      const lines = wrapText(targetCtx, currentState.subtitle, maxWidth);
       const totalHeight = lines.length * lineHeight;
       const startY = centerY - totalHeight / 2 + lineHeight / 2;
       
       lines.forEach((line, i) => {
-        ctx.fillText(line, centerX, startY + i * lineHeight);
+        targetCtx.fillText(line, centerX, startY + i * lineHeight);
       });
       
-      ctx.restore();
+      targetCtx.restore();
       return;
     }
     
@@ -317,12 +471,12 @@ export function createRenderer(canvas) {
     const lineHeight = 64;
     const bottomMargin = height * 0.10;
     
-    ctx.font = `500 ${fontSize}px Arial, Helvetica, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'bottom';
+    targetCtx.font = `500 ${fontSize}px Arial, Helvetica, sans-serif`;
+    targetCtx.textAlign = 'center';
+    targetCtx.textBaseline = 'bottom';
     
     const maxWidth = width * 0.85;
-    const lines = wrapText(currentState.subtitle, maxWidth);
+    const lines = wrapText(targetCtx, currentState.subtitle, maxWidth);
     const totalHeight = lines.length * lineHeight;
     const startY = height - bottomMargin - totalHeight + lineHeight;
     
@@ -330,35 +484,45 @@ export function createRenderer(canvas) {
       const y = startY + i * lineHeight;
       
       // Black outline
-      ctx.strokeStyle = '#000';
-      ctx.lineWidth = 5;
-      ctx.lineJoin = 'round';
-      ctx.miterLimit = 2;
-      ctx.strokeText(line, centerX, y);
+      targetCtx.strokeStyle = '#000';
+      targetCtx.lineWidth = 5;
+      targetCtx.lineJoin = 'round';
+      targetCtx.miterLimit = 2;
+      targetCtx.strokeText(line, centerX, y);
       
       // White fill
-      ctx.fillStyle = '#fff';
-      ctx.fillText(line, centerX, y);
+      targetCtx.fillStyle = '#fff';
+      targetCtx.fillText(line, centerX, y);
     });
     
-    ctx.restore();
+    targetCtx.restore();
   }
 
   // ===== Layer 3: Effects =====
-  function drawEffects() {
+  
+  /**
+   * Draw effects layer (future: transitions, filters, etc.).
+   */
+  function drawEffects(targetCtx) {
     // Placeholder - transitions, filters, etc.
   }
 
   // ===== Helpers =====
   
-  function wrapText(text, maxWidth) {
+  /**
+   * Wrap text to fit within a maximum width.
+   * @param {CanvasRenderingContext2D} targetCtx - Context with font already set
+   * @param {string} text - Text to wrap
+   * @param {number} maxWidth - Maximum line width in pixels
+   */
+  function wrapText(targetCtx, text, maxWidth) {
     const words = text.split(' ');
     const lines = [];
     let currentLine = '';
     
     for (const word of words) {
       const testLine = currentLine ? `${currentLine} ${word}` : word;
-      const metrics = ctx.measureText(testLine);
+      const metrics = targetCtx.measureText(testLine);
       
       if (metrics.width > maxWidth && currentLine) {
         lines.push(currentLine);
