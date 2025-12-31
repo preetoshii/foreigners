@@ -9,8 +9,8 @@
  * avoiding mid-syllable cuts for more natural playback.
  */
 
-import { createRandom } from './seeded-random-utility.js';
-import { config } from './config.js';
+import { createRandom } from '../utils/seeded-random-utility.js';
+import { config } from '../utils/config.js';
 
 // How far to search for low-energy points (seconds)
 const ENERGY_SEARCH_RANGE = 0.2; // 200ms

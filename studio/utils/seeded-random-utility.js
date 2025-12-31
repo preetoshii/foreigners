@@ -19,7 +19,8 @@ export function createRandom(seed) {
 
   return {
     /** Returns a random float between 0 (inclusive) and 1 (exclusive) */
-    random: next,
+    next: next,
+    random: next,  // alias
 
     /** Returns a random float between min (inclusive) and max (exclusive) */
     range(min, max) {

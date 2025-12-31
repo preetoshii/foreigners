@@ -4,24 +4,35 @@
 
 ## Project
 
-**Foreigners** — A lo-fi sitcom engine. Scripts (FSL) → Parser → Timeline → Previewer → Export.
+**Foreigners** — A lo-fi sitcom engine. Scripts (FSL) → Parser → Timeline → Studio → Export.
 
 ## Structure
 
 ```
-tools/parser/     # FSL → JSON events
-tools/previewer/  # Timeline playback with Web Audio
-episodes/         # .episode script files
-assets/           # characters/{name}/states/{state}/audio|video/
-launchpad/        # Specs and principles (detailed docs)
-docs/             # FSL syntax, timeline approaches
+studio/              # Main browser app (Previewer, future: Shot Composer)
+  index.html
+  main.js
+  styles/            # CSS
+  core/              # Engine: renderer, audio, video, timeline
+  utils/             # Config, seeded random
+
+tools/               # CLI/build tools
+  parser/            # FSL → JSON events
+  generate-manifest.js
+
+shots/               # Shot type configs (OTS, etc.)
+episodes/            # .episode script files
+assets/              # characters/{name}/states/{state}/audio|video/
+launchpad/           # Specs and principles (detailed docs)
+docs/                # FSL syntax, other docs
 ```
 
 ## Commands
 
 ```bash
-# Serve previewer (from project root)
+# Serve studio (from project root)
 python3 -m http.server 8001
+# Then open: http://localhost:8001/studio/
 
 # Regenerate asset manifest
 node tools/generate-manifest.js
@@ -58,4 +69,3 @@ node tools/generate-manifest.js
 - Delete files
 - Major refactors affecting multiple systems
 - Creating new top-level directories
-

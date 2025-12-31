@@ -4,13 +4,13 @@
  * Minimal, preview-focused playback of FSL episodes.
  */
 
-import { parse } from '../parser/parser.js';
-import { createAudioManager } from './audio-manager.js';
-import { createVideoManager } from './video-manager.js';
-import { generateTimeline } from './timeline-generator.js';
-import { createRenderer } from './canvas-renderer.js';
-import { config } from './config.js';
-import { ots } from '../../shots/index.js';
+import { parse } from '../tools/parser/parser.js';
+import { createAudioManager } from './core/audio-manager.js';
+import { createVideoManager } from './core/video-manager.js';
+import { generateTimeline } from './core/timeline-generator.js';
+import { createRenderer } from './core/canvas-renderer.js';
+import { config } from './utils/config.js';
+import { ots } from '../shots/index.js';
 
 // ===== State =====
 let manifest = null;
@@ -108,7 +108,7 @@ async function init() {
 
   // Load manifest (cache-bust to pick up asset changes)
   try {
-    const response = await fetch(`../../assets/manifest.json?t=${Date.now()}`);
+    const response = await fetch(`../assets/manifest.json?t=${Date.now()}`);
     manifest = await response.json();
   } catch (e) {
     console.error('Failed to load manifest:', e);
@@ -223,7 +223,7 @@ async function loadEpisodeList() {
     
     for (const filename of knownEpisodes) {
       try {
-        const response = await fetch(`../../episodes/${filename}`, { method: 'HEAD' });
+        const response = await fetch(`../episodes/${filename}`, { method: 'HEAD' });
         if (response.ok) {
           const option = document.createElement('option');
           option.value = filename;
@@ -258,7 +258,7 @@ async function handleLoad() {
 
   try {
     // Fetch the episode file (cache-bust to pick up script changes)
-    const response = await fetch(`../../episodes/${filename}?t=${Date.now()}`);
+    const response = await fetch(`../episodes/${filename}?t=${Date.now()}`);
     if (!response.ok) throw new Error('Episode not found');
     
     currentScript = await response.text();
@@ -826,7 +826,7 @@ async function preloadSceneAssets(timeline) {
       for (const angle of angles) {
         const videoFile = stateData.video.find(f => f.includes(angle));
         if (videoFile) {
-          videoPaths.add(`../../assets/characters/${charLower}/states/${stateName}/video/${videoFile}`);
+          videoPaths.add(`../assets/characters/${charLower}/states/${stateName}/video/${videoFile}`);
         }
       }
     }
@@ -881,7 +881,7 @@ async function loadLocationBackground(location) {
     const bgFile = locData.backgrounds.find(f => f.includes(side));
     if (!bgFile) return null;
     
-    const bgPath = `../../assets/locations/${location}/backgrounds/${bgFile}`;
+    const bgPath = `../assets/locations/${location}/backgrounds/${bgFile}`;
     const isVideo = /\.(webm|mp4|mov)$/i.test(bgFile);
     
     if (isVideo) {
@@ -923,7 +923,7 @@ function seekVideosForEvent(event, speaker, listener, speakerState, listenerStat
     const stateLower = state.toLowerCase();
     
     for (const angle of angles) {
-      const path = `../../assets/characters/${charLower}/states/${stateLower}/video/${angle}.mov`;
+      const path = `../assets/characters/${charLower}/states/${stateLower}/video/${angle}.mov`;
       const duration = videoManager.getDuration(path);
       if (duration) {
         const maxStart = Math.max(0, duration - eventDurationSec);

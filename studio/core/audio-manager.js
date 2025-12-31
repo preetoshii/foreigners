@@ -7,7 +7,7 @@
  * Applies micro-fades for smooth start/end.
  */
 
-import { config } from './config.js';
+import { config } from '../utils/config.js';
 
 // Energy analysis config
 const ENERGY_WINDOW_MS = 10;    // Analyze in 100ms windows

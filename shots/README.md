@@ -1,5 +1,5 @@
-# Shot System Plan
-
+# Shot System
+(Note: May be stale)
 > How we render characters, backgrounds, and compose scenes.
 
 ---
@@ -423,7 +423,7 @@ function renderFrame() {
 
 ---
 
-## Implementation Steps
+## Implementation Steps we took when making this
 
 ### Phase 1: Shot Config ✎
 
