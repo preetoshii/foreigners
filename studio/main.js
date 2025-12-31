@@ -282,6 +282,10 @@ async function handleLoad() {
     // Hide loading overlay
     loadingOverlay.classList.remove('visible');
     
+    // Pause all videos initially (they auto-play on load for frame availability)
+    // User must press Play to start playback
+    videoManager.pauseAll();
+    
     // Start continuous render loop (for video animation)
     renderer.startAnimationLoop();
 
