@@ -149,6 +149,35 @@ export function createVideoManager() {
     return video.duration;
   }
   
+  /**
+   * Find a loaded video that matches a pattern.
+   * Useful when you don't know the exact extension.
+   * @param {string} pattern - Pattern to match (e.g., "parth/states/neutral/video/front-34")
+   * @returns {HTMLVideoElement|null} - The video element, or null if not found
+   */
+  function findVideo(pattern) {
+    for (const [path, video] of cache) {
+      if (path.includes(pattern)) {
+        return video;
+      }
+    }
+    return null;
+  }
+  
+  /**
+   * Find the path of a loaded video matching a pattern.
+   * @param {string} pattern - Pattern to match
+   * @returns {string|null} - The full path, or null if not found
+   */
+  function findPath(pattern) {
+    for (const path of cache.keys()) {
+      if (path.includes(pattern)) {
+        return path;
+      }
+    }
+    return null;
+  }
+  
   return {
     load,
     getVideo,
@@ -159,6 +188,8 @@ export function createVideoManager() {
     pauseAll,
     resumeAll,
     seek,
+    findVideo,
+    findPath,
   };
 }
 

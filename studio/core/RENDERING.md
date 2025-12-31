@@ -1,173 +1,114 @@
-# Frame-Perfect Canvas Rendering
+# Canvas Rendering
 
-> How we make the canvas feel like a real video — no flickers, no partial frames, ever.
+> How we render the preview canvas — avoiding partial frames and flickering.
 
 ## The Problem
 
-When rendering video on canvas, you can get **flickering**:
+When rendering multiple layers (background, characters, subtitles) to a canvas, users could theoretically see **partial frames** — the background drawn, then character 1 appears, then character 2.
 
-1. **Partial frames** — User sees background, then character 1 appears, then character 2
-2. **Missing elements** — Video frame isn't decoded yet, so nothing draws
-3. **Stale frames** — After seeking, old frame shows briefly before new one
+## The Solution: Double Buffering
 
-This looks janky. A real video never flickers — every frame is complete.
-
-## The Solution: Two Techniques
-
-We use **two techniques together** for bulletproof rendering:
-
-### 1. ImageBitmap (Frame Capture)
-
-**Problem:** When you call `ctx.drawImage(video, ...)`, the video might not have that frame ready (especially after seeking).
-
-**Solution:** Capture the frame explicitly with `createImageBitmap(video)`. This **waits** until the frame is decoded, then gives you a GPU-backed image that's guaranteed ready.
-
-```javascript
-// ❌ Risky - frame might not be ready
-ctx.drawImage(video, 0, 0);
-
-// ✅ Safe - waits for frame, then instant draw
-const frame = await createImageBitmap(video);
-ctx.drawImage(frame, 0, 0);
-```
-
-### 2. Offscreen Buffer (Double Buffering)
-
-**Problem:** Drawing multiple things to the visible canvas means user could theoretically see partial updates.
-
-**Solution:** Draw everything to a hidden canvas first. Only copy to the visible canvas when the complete frame is ready.
-
-```javascript
-// Draw to hidden buffer
-bufferCtx.drawImage(background, ...);
-bufferCtx.drawImage(character1, ...);
-bufferCtx.drawImage(character2, ...);
-bufferCtx.drawImage(subtitles, ...);
-
-// Copy complete frame to visible canvas (atomic, instant)
-visibleCtx.drawImage(buffer, 0, 0);
-```
-
-## Why Both?
-
-| Technique | What it guarantees |
-|-----------|-------------------|
-| ImageBitmap | Video frames are definitely ready to draw |
-| Offscreen Buffer | User only sees complete frames, never partial |
-
-Together = **bulletproof**. The canvas behaves exactly like a rasterized video.
-
-## The Rendering Pipeline
+We use an **offscreen buffer** (hidden canvas) to composite all layers first, then copy the complete frame to the visible canvas in one atomic operation.
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│  STEP 1: CAPTURE FRAMES                                     │
+│  STEP 1: COMPOSITE TO BUFFER (hidden canvas)                │
 │                                                             │
-│  For each video element that's visible:                     │
-│    frame = await createImageBitmap(video)                   │
+│  Draw all layers in order:                                  │
+│    1. Background (image or video)                           │
+│    2. Characters (sorted by layer - back to front)          │
+│    3. Subtitles                                             │
+│    4. Effects (future)                                      │
 │                                                             │
-│  This waits for the video decoder, so frame is guaranteed.  │
+│  User can't see this canvas.                                │
 └─────────────────────────────────────────────────────────────┘
                               │
                               ▼
 ┌─────────────────────────────────────────────────────────────┐
-│  STEP 2: COMPOSITE TO BUFFER                                │
+│  STEP 2: COPY TO VISIBLE CANVAS                             │
 │                                                             │
-│  Draw all layers to offscreen canvas (user can't see this): │
-│    1. Background (image or captured video frame)            │
-│    2. Back character (captured video frame, maybe blurred)  │
-│    3. Front character (captured video frame)                │
-│    4. Subtitles (canvas text API)                           │
-│    5. Any effects                                           │
-│                                                             │
-│  Buffer now contains ONE complete frame.                    │
-└─────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌─────────────────────────────────────────────────────────────┐
-│  STEP 3: DISPLAY                                            │
-│                                                             │
-│  Copy buffer to visible canvas:                             │
-│    visibleCtx.drawImage(buffer, 0, 0)                       │
+│  visibleCtx.drawImage(buffer, 0, 0)                         │
 │                                                             │
 │  This is ONE operation. User sees complete frame or         │
 │  nothing. No partial updates possible.                      │
 └─────────────────────────────────────────────────────────────┘
 ```
 
-## When Frames Are Captured
-
-We don't capture 60 frames per second. That would be wasteful.
-
-**Capture new frames when:**
-- State changes (new dialogue line, different speaker)
-- Seeking to a new position
-- Video is animating (mouth moving) during playback
-
-**Don't capture when:**
-- Paused (same frame, just keep showing it)
-- Nothing changed
-
-## Performance
-
-| Operation | Time | Notes |
-|-----------|------|-------|
-| `createImageBitmap(video)` | 1-3ms | Per video, waits for decode |
-| Composite to buffer | <1ms | Just drawing images |
-| Copy to visible | <0.5ms | Single drawImage |
-| **Total per frame** | ~5ms | Plenty fast for 60fps (16ms budget) |
-
-Memory: ~8MB per 1080p frame in buffer. Negligible.
-
-## Code Structure
-
-All rendering logic lives in `canvas-renderer.js`:
-
-```
-canvas-renderer.js
-├── createRenderer()           # Factory function
-│   ├── Offscreen buffer setup
-│   ├── Frame capture helpers
-│   └── Public API
-│
-├── captureVideoFrames()       # Step 1: ImageBitmap capture
-├── compositeToBuffer()        # Step 2: Draw all layers
-├── render()                   # Step 3: Copy to visible
-│
-└── Layer drawing functions
-    ├── drawBackground()
-    ├── drawCharacters()
-    ├── drawSubtitles()
-    └── drawEffects()
-```
-
-## For Export (Future)
-
-This same pipeline is perfect for video export:
+## How It Works in Code
 
 ```javascript
-for (let frameNum = 0; frameNum < totalFrames; frameNum++) {
-  const time = frameNum / fps;
+// Create hidden buffer (same size as visible canvas)
+const buffer = document.createElement('canvas');
+buffer.width = 1920;
+buffer.height = 1080;
+const bufferCtx = buffer.getContext('2d');
+
+function render() {
+  // Draw to hidden buffer
+  bufferCtx.clearRect(0, 0, width, height);
+  drawBackground(bufferCtx);
+  drawCharacters(bufferCtx);
+  drawSubtitles(bufferCtx);
   
-  // Seek all videos to exact time
-  await seekAllVideos(time);
-  
-  // Capture + composite (same as preview)
-  await captureVideoFrames();
-  compositeToBuffer();
-  
-  // Send frame to encoder
-  encoder.addFrame(buffer);
+  // Copy complete frame to visible canvas
+  ctx.clearRect(0, 0, width, height);
+  ctx.drawImage(buffer, 0, 0);
 }
 ```
 
-Frame-perfect export with zero flickering, guaranteed.
+## Animation Loop
 
-## Summary
+The canvas uses `requestAnimationFrame` for smooth video playback:
 
-1. **ImageBitmap** = "I definitely have this video frame ready"
-2. **Offscreen Buffer** = "User only sees complete frames"
-3. **Together** = Canvas that feels like a real video
+```javascript
+function startAnimationLoop() {
+  function loop() {
+    render();  // Draws current video frames
+    requestAnimationFrame(loop);
+  }
+  loop();
+}
+```
 
-No flickers. No partial frames. Every frame complete. Always.
+This runs at ~60fps, pulling the current frame from each video element.
 
+## State Updates
+
+When scene state changes (new dialogue, different speaker), we update `currentState` and the next animation frame will render it:
+
+```javascript
+function setState(newState) {
+  currentState = { ...currentState, ...newState };
+  // Animation loop will pick up the change
+  // If loop isn't running, render immediately
+  if (!isAnimating) render();
+}
+```
+
+## Layers
+
+Layers are drawn in this order (back to front):
+
+| Layer | Content | Notes |
+|-------|---------|-------|
+| 0 | Background | Image or video, switches based on speaker |
+| 1 | Characters | Sorted by slot.layer (lower = further back) |
+| 2 | Subtitles | Movie-style with outline |
+| 3 | Effects | Future: transitions, filters |
+
+## Character Drawing
+
+Characters are positioned using normalized coordinates (0-1):
+- `position.x`: Horizontal position (0.5 = center)
+- `position.y`: Vertical position (1.0 = bottom of frame)
+- Anchor point is **bottom-center** of character
+
+Scale is relative to canvas height:
+- `scale: 1.0` = character height is 70% of canvas
+- `scale: 1.2` = character is 20% larger
+
+## Future: ImageBitmap for Export
+
+For frame-perfect video export, we'll add `createImageBitmap()` to capture video frames before drawing. This guarantees the frame is fully decoded before we try to use it.
+
+Not needed for preview (videos play smoothly), but essential for export where every frame must be pixel-perfect.

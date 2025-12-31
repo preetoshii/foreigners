@@ -321,12 +321,14 @@ function handlePlayPause() {
     audioManager.stop();  // Stop current audio and resolve pending Promise
     audioManager.pause(); // Suspend audio context
     videoManager.pauseAll(); // Freeze all videos
+    renderer.stopAnimationLoop(); // Stop render loop for true freeze
     stopWaveformPlayhead();
     playBtn.innerHTML = PLAY_ICON;
     showOverlay(); // Show overlay when paused
   } else {
     audioManager.resume(); // Resume audio context if it was paused
     videoManager.resumeAll(); // Resume all videos
+    renderer.startAnimationLoop(); // Resume render loop
     play();
   }
 }
@@ -916,14 +918,18 @@ function seekVideosForEvent(event, speaker, listener, speakerState, listenerStat
   const eventDurationSec = (event.duration || 0) / 1000;
   const angles = ['front-34', 'back-34'];
   
-  // Helper to seek a character's videos
+  // Helper to seek a character's videos (extension-agnostic)
   const seekCharacter = (character, state) => {
     if (!character || !state) return;
     const charLower = character.toLowerCase();
     const stateLower = state.toLowerCase();
     
     for (const angle of angles) {
-      const path = `../assets/characters/${charLower}/states/${stateLower}/video/${angle}.mov`;
+      // Find the actual path (any extension)
+      const pattern = `${charLower}/states/${stateLower}/video/${angle}`;
+      const path = videoManager.findPath(pattern);
+      if (!path) continue;
+      
       const duration = videoManager.getDuration(path);
       if (duration) {
         const maxStart = Math.max(0, duration - eventDurationSec);
