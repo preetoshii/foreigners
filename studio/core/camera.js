@@ -80,10 +80,10 @@ function getHandheldShake(time, intensity) {
   }
   
   // Base values for natural handheld look
-  const baseAmplitude = 3;  // pixels of movement (subtle)
-  const baseFrequency = 2.5;  // Hz - wiggles per second
-  const rotAmplitude = 0.12;  // degrees of rotation (very subtle)
-  const rotFrequency = 1.8;  // Hz - slower rotation drift
+  const baseAmplitude = 8;  // pixels of movement
+  const baseFrequency = 1.2;  // Hz - wiggles per second (slower, more organic)
+  const rotAmplitude = 0.3;  // degrees of rotation
+  const rotFrequency = 0.8;  // Hz - slow rotation drift
   
   const amp = baseAmplitude * intensity;
   const rotAmp = rotAmplitude * intensity * (Math.PI / 180);  // Convert to radians
@@ -126,14 +126,14 @@ export const CAMERA_PRESETS = {
     easing: 'linear',
   },
   
-  // Shake presets (intensity multiplies base 3px amplitude)
+  // Shake presets (intensity multiplies base 8px amplitude)
   'shake': {
-    state: { shake: 1.5 },  // ~4-5px - noticeable handheld
+    state: { shake: 1.0 },  // ~8px - noticeable handheld
     duration: 0,
     easing: 'linear',
   },
   'shake-intense': {
-    state: { shake: 3.0 },  // ~9px - intense shake
+    state: { shake: 2.0 },  // ~16px - intense shake
     duration: 0,
     easing: 'linear',
   },
@@ -174,7 +174,7 @@ export const DEFAULT_CAMERA_STATE = {
   y: 0,
   zoom: 1.0,
   rotation: 0,
-  shake: 0.5,  // Subtle handheld (~1.5px) by default
+  shake: 0.5,  // Subtle handheld (~4px) by default
 };
 
 // ============================================
