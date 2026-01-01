@@ -26,6 +26,7 @@ export function createRenderer(canvas) {
   let backgrounds = { left: null, right: null };
   let animationId = null;
   let isAnimating = false;
+  let activeVideos = new Set();  // Videos drawn this frame
   
   let state = {
     speaker: null,
@@ -37,6 +38,7 @@ export function createRenderer(canvas) {
     scene: null,
     shot: null,
     videoManager: null,
+    freezeCharacters: false,  // When true, show first frame for speaker (pause events)
   };
 
   function resize(w, h) {
@@ -75,9 +77,21 @@ export function createRenderer(canvas) {
 
   function render() {
     ctx.clearRect(0, 0, width, height);
+    
+    // Track which videos are active this frame
+    const previousActive = activeVideos;
+    activeVideos = new Set();
+    
     drawBackground();
     drawCharacters();
     drawSubtitles();
+    
+    // Pause videos that are no longer active
+    for (const video of previousActive) {
+      if (!activeVideos.has(video) && !video.paused) {
+        video.pause();
+      }
+    }
   }
 
   // ===== Background =====
@@ -131,8 +145,25 @@ export function createRenderer(canvas) {
       const pattern = `${character.toLowerCase()}/states/${(charState || 'neutral').toLowerCase()}/video/${slot.angle}`;
       const video = videoManager.findVideo(pattern);
       
-      // Draw if video exists and has dimensions (don't be too strict about readyState)
+      // Draw if video exists and has dimensions
       if (!video || !video.videoWidth) continue;
+      
+      // Track as active
+      activeVideos.add(video);
+      
+      // Freeze speaker on first frame during pause (listener keeps animating)
+      const isSpeaker = character === speaker;
+      if (state.freezeCharacters && isSpeaker) {
+        if (!video.paused) {
+          video.pause();
+          video.currentTime = 0;
+        }
+      } else {
+        // Ensure video is playing when not frozen
+        if (video.paused) {
+          video.play().catch(() => {});
+        }
+      }
       
       // Calculate position
       let pos = { ...slot.position };

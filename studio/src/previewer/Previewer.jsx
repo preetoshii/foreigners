@@ -206,7 +206,7 @@ export function Previewer() {
   };
 
   const loadEpisodeList = async () => {
-    const knownEpisodes = ['test.episode', 'first-life.episode'];
+    const knownEpisodes = ['test.episode', 'first-life.episode', 'the-confession.episode'];
     const available = [];
     
     for (const filename of knownEpisodes) {
@@ -255,10 +255,7 @@ export function Previewer() {
 
       setIsLoading(false);
       
-      // Pause videos initially
-      videoManagerRef.current?.pauseAll();
-      
-      // Start render loop
+      // Start render loop (renderer manages which videos play)
       rendererRef.current?.startAnimationLoop();
 
       // Update display
@@ -310,10 +307,7 @@ export function Previewer() {
 
       setIsLoading(false);
       
-      // Pause videos initially
-      videoManagerRef.current?.pauseAll();
-      
-      // Start render loop
+      // Start render loop (renderer manages which videos play)
       rendererRef.current?.startAnimationLoop();
 
       // Restore last event position
@@ -501,6 +495,7 @@ export function Previewer() {
           listenerState: listenerState,
           subtitle: event.text,
           isSubtitleEmpty: false,
+          freezeCharacters: false,
         });
         setDebugInfo({ location: locationName, character: event.character, state: event.state });
         break;
@@ -513,6 +508,7 @@ export function Previewer() {
           listenerState: listenerState,
           subtitle: '...',
           isSubtitleEmpty: false,
+          freezeCharacters: true,  // Show first frame during pause
         });
         setDebugInfo({ location: locationName, character: event.character, state: event.state });
         break;
@@ -524,6 +520,7 @@ export function Previewer() {
           listener: null,
           subtitle: null,
           isSubtitleEmpty: true,
+          freezeCharacters: false,
         });
         setDebugInfo({ location: locationName, character: null, state: null });
         break;
@@ -534,6 +531,7 @@ export function Previewer() {
           listener: null,
           subtitle: '',
           isSubtitleEmpty: true,
+          freezeCharacters: false,
         });
         setDebugInfo({ location: locationName, character: null, state: null });
     }
@@ -569,14 +567,14 @@ export function Previewer() {
       setStopRequested(true);
       audioManagerRef.current?.stop();
       audioManagerRef.current?.pause();
-      videoManagerRef.current?.pauseAll();
+      // Videos are now managed by the renderer - it only plays what's visible
       stopWaveformPlayhead();
       setIsPlaying(false);
       setShowOverlay(true);
     } else {
       // Play
       audioManagerRef.current?.resume();
-      videoManagerRef.current?.resumeAll();
+      // Videos are now managed by the renderer - it only plays what's visible
       play();
     }
   };
@@ -621,19 +619,17 @@ export function Previewer() {
       }
 
       // Handle event
-      if (event.type === 'text' && event.audioPath) {
-        // Draw debug waveform if debug panel is visible
+      if (event.type === 'text' && event.audioPath && event.selectedPhrases?.length > 0) {
+        // Skip debug waveform for now (phrase-based playback)
         if (showDebug) {
-          drawDebugWaveform(event.audioPath, event.audioStart, event.audioDuration);
-          startWaveformPlayhead();
+          clearDebugWaveform();
         }
         try {
-          await audioManagerRef.current?.play(event.audioPath, event.audioStart, event.audioDuration);
+          await audioManagerRef.current?.playPhraseSequence(event.audioPath, event.selectedPhrases);
         } catch (e) {
           console.error('Audio error:', e);
           await sleep(event.duration);
         }
-        stopWaveformPlayhead();
       } else if (event.duration > 0) {
         if (showDebug) {
           clearDebugWaveform();
@@ -717,14 +713,9 @@ export function Previewer() {
     updateDisplay(timeline, index);
     updateProgress(timeline, index);
     
-    // Update debug waveform if visible
-    if (showDebug && timeline) {
-      const event = timeline.events[index];
-      if (event?.type === 'text' && event.audioPath) {
-        drawDebugWaveform(event.audioPath, event.audioStart, event.audioDuration);
-      } else {
-        clearDebugWaveform();
-      }
+    // Clear debug waveform (phrase-based playback doesn't support waveform viz yet)
+    if (showDebug) {
+      clearDebugWaveform();
     }
   };
 

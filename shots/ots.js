@@ -15,7 +15,7 @@ export const ots = {
       slot2: {
         role: 'listener',
         angle: 'back-34',
-        position: { x: 0.11, y: 2.10 },
+        position: { x: 0.11, y: 1.98 },
         scale: 3.0,
         blur: 15,
         flipX: false,

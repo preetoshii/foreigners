@@ -79,6 +79,10 @@ node tools/generate-manifest.js
 - Run lints, format code
 - Make code changes discussed in conversation
 
+## Never Do
+
+- **Browser automation** — Don't use browser tools to test the app. The user will test manually.
+
 ## Ask First
 
 - `git commit` / `git push`

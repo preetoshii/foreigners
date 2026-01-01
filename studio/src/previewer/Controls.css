@@ -1,0 +1,114 @@
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.transport {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.transport button {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.1);
+  border: none;
+  border-radius: 50%;
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.transport button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.transport button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.transport button svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+
+.transport .play-btn {
+  width: 48px;
+  height: 48px;
+}
+
+.transport .play-btn svg {
+  width: 24px;
+  height: 24px;
+}
+
+.time-display,
+.event-display {
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.7);
+  font-variant-numeric: tabular-nums;
+}
+
+.progress-container {
+  flex: 1;
+  min-width: 200px;
+}
+
+.progress-track {
+  position: relative;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.progress-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  background: #6366f1;
+  border-radius: 3px;
+  transition: width 0.1s linear;
+}
+
+.progress-dots {
+  position: absolute;
+  inset: 0;
+}
+
+.progress-dot {
+  position: absolute;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.4);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  transition: transform 0.1s, background 0.1s;
+}
+
+.progress-dot.text-event {
+  width: 6px;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.progress-dot:hover {
+  transform: translate(-50%, -50%) scale(1.5);
+}
+
+.progress-dot.active {
+  background: #6366f1;
+  transform: translate(-50%, -50%) scale(1.5);
+}
+

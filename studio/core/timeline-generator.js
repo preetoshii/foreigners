@@ -3,17 +3,14 @@
  * 
  * Takes parsed events and generates a timeline with computed timings.
  * Each event gets: duration, startTime, endTime
- * Text events also get: audioPath, audioStart
+ * Text events also get: audioPath, selectedPhrases
  * 
- * Uses energy analysis to find natural cut points in audio,
- * avoiding mid-syllable cuts for more natural playback.
+ * Selects random phrases (seeded) that fit within the target duration.
+ * Phrases play to completion - no cutting mid-phrase.
  */
 
 import { createRandom } from '../utils/seeded-random-utility.js';
 import { config } from '../utils/config.js';
-
-// How far to search for low-energy points (seconds)
-const ENERGY_SEARCH_RANGE = 0.2; // 200ms
 
 /**
  * Estimate how long a piece of text should take to "speak"
@@ -25,51 +22,58 @@ function estimateDuration(text) {
 }
 
 /**
- * Find the nearest low-energy point AT or AFTER the given time.
- * Returns the original time if no suitable point found within range.
- * 
- * @param {number} time - Target time in seconds
- * @param {number[]} lowPoints - Array of low-energy timestamps
- * @param {number} maxSearch - Max distance to search (seconds)
- * @returns {number} - Snapped time (>= original time)
+ * Fisher-Yates shuffle using seeded random
  */
-function findLowEnergyAfter(time, lowPoints, maxSearch = ENERGY_SEARCH_RANGE) {
-  const maxTime = time + maxSearch;
-  
-  for (const point of lowPoints) {
-    if (point >= time && point <= maxTime) {
-      return point;
-    }
-    // Since lowPoints is sorted, we can stop early
-    if (point > maxTime) break;
+function shuffle(array, random) {
+  const result = [...array];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(random.next() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
   }
-  
-  // No suitable point found, return original
-  return time;
+  return result;
 }
 
 /**
- * Find the nearest low-energy point AT or BEFORE the given time.
- * Returns the original time if no suitable point found within range.
+ * Select phrases that fit within target duration.
+ * Uses seeded random for deterministic selection.
  * 
- * @param {number} time - Target time in seconds
- * @param {number[]} lowPoints - Array of low-energy timestamps
- * @param {number} maxSearch - Max distance to search (seconds)
- * @returns {number} - Snapped time (<= original time)
+ * Strategy:
+ * - Shuffle phrase indices
+ * - Greedily add phrases until we'd exceed target
+ * - If nothing fits, pick the shortest phrase (allow overflow)
+ * 
+ * @param {Array} phrases - Array of { start, end, duration }
+ * @param {number} targetDuration - Target duration in seconds
+ * @param {Object} random - Seeded random instance
+ * @returns {Array} - Selected phrases in playback order
  */
-function findLowEnergyBefore(time, lowPoints, maxSearch = ENERGY_SEARCH_RANGE) {
-  const minTime = time - maxSearch;
-  let bestPoint = time; // Default to original
-  
-  for (const point of lowPoints) {
-    if (point >= minTime && point <= time) {
-      bestPoint = point; // Keep updating to get the closest one before time
-    }
-    // Since lowPoints is sorted, we can stop once past our target
-    if (point > time) break;
+function selectPhrases(phrases, targetDuration, random) {
+  if (!phrases || phrases.length === 0) {
+    return [];
   }
   
-  return bestPoint;
+  // Shuffle indices for random selection order
+  const indices = shuffle([...Array(phrases.length).keys()], random);
+  
+  const selected = [];
+  let totalDuration = 0;
+  
+  for (const i of indices) {
+    const phrase = phrases[i];
+    if (totalDuration + phrase.duration <= targetDuration) {
+      selected.push(phrase);
+      totalDuration += phrase.duration;
+    }
+  }
+  
+  // Edge case: if nothing fits, pick the shortest phrase (allow overflow)
+  if (selected.length === 0) {
+    const shortest = phrases.reduce((a, b) => a.duration < b.duration ? a : b);
+    selected.push(shortest);
+  }
+  
+  // Shuffle the final selection so playback order is also random
+  return shuffle(selected, random);
 }
 
 /**
@@ -190,34 +194,26 @@ export async function generateTimeline(parsed, manifest, audioManager) {
         lastSpeaker = event.character;
         lastState = eventState;
         
-        // Compute duration from text length
-        entry.duration = estimateDuration(event.text);
+        // Compute target duration from text length
+        const targetDuration = estimateDuration(event.text);
         
         // Resolve audio path
         entry.audioPath = resolveAudioPath(event.character, event.state || 'neutral', manifest);
         
-        // Pick random start point in the audio, snapped to low-energy points
+        // Select phrases that fit within target duration
         if (entry.audioPath) {
-          const audioDuration = audioManager.getDuration(entry.audioPath);
-          const targetPlayDuration = entry.duration / 1000; // Convert to seconds
-          const lowPoints = audioManager.getLowEnergyPoints(entry.audioPath);
+          const phrases = audioManager.getPhrases(entry.audioPath);
+          const targetSeconds = targetDuration / 1000;
+          entry.selectedPhrases = selectPhrases(phrases, targetSeconds, random);
           
-          // Make sure we have room for the clip
-          const maxStart = Math.max(0, audioDuration - targetPlayDuration);
-          const rawStart = random.range(0, maxStart);
-          
-          // Snap start to low-energy point AT or AFTER rawStart
-          // (audio can start slightly later, never earlier)
-          const snappedStart = findLowEnergyAfter(rawStart, lowPoints);
-          
-          // Calculate target end and snap to low-energy point AT or BEFORE
-          // (audio can end slightly earlier, never later)
-          const targetEnd = snappedStart + targetPlayDuration;
-          const snappedEnd = findLowEnergyBefore(targetEnd, lowPoints);
-          
-          // Final values
-          entry.audioStart = snappedStart;
-          entry.audioDuration = Math.max(0.1, snappedEnd - snappedStart); // Min 100ms
+          // Actual duration is the sum of selected phrases
+          // This may be shorter than target (we don't exceed) or slightly longer (shortest phrase fallback)
+          const actualDuration = entry.selectedPhrases.reduce((sum, p) => sum + p.duration, 0);
+          entry.duration = actualDuration * 1000; // Convert back to ms
+          entry.audioDuration = actualDuration;
+        } else {
+          entry.selectedPhrases = [];
+          entry.duration = targetDuration;
         }
         
         // Video offset: random 0-1 value that will be used to pick a start point
