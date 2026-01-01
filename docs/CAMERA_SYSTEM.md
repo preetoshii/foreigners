@@ -75,8 +75,8 @@ Camera tags are **sticky** — they persist until changed or reset.
 | `push-in-slow` | Zoom to 1.15x | 1.0s | ease-in-out |
 | `pull-out` | Zoom to 1.0x | 0.5s | ease-in-out |
 | `slow-zoom` | Zoom to 1.08x | line duration | linear |
-| `shake` | Noticeable handheld (~8px) | instant | — |
-| `shake-intense` | Strong shake (~16px) | instant | — |
+| `shake` | Noticeable handheld (~5px) | instant | — |
+| `shake-intense` | Strong shake (~9px) | instant | — |
 | `shake-off` | Disable shake | instant | — |
 | `dutch` | Rotate 4° | 0.3s | ease-out |
 | `dutch-hard` | Rotate 10° | 0.3s | ease-out |
@@ -86,12 +86,12 @@ Camera tags are **sticky** — they persist until changed or reset.
 ### Default Handheld Shake
 
 A smooth organic handheld camera movement runs by default, similar to After Effects' wiggle() expression:
-- Enabled by default at ~4px amplitude
+- Enabled by default at ~1.5px amplitude (very subtle)
 - Uses layered sine waves at different frequencies for organic motion
 - Includes subtle rotation drift for realism
 - Smooth continuous movement (not per-frame random jitter)
 - Can be disabled with `[camera: shake-off]`
-- Increase with `[camera: shake]` (~8px) or `[camera: shake-intense]` (~16px)
+- Increase with `[camera: shake]` (~5px) or `[camera: shake-intense]` (~9px)
 
 ---
 
