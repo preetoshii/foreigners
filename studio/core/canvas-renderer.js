@@ -88,7 +88,7 @@ export function createRenderer(canvas) {
     ctx.save();
     ctx.translate(width / 2, height / 2);
     ctx.scale(cam.zoom, cam.zoom);
-    ctx.rotate(cam.rotation);
+    ctx.rotate(cam.rotation + (cam.shakeRot || 0));
     ctx.translate(-width / 2 + (cam.x || 0) + (cam.shakeX || 0), -height / 2 + (cam.y || 0) + (cam.shakeY || 0));
     
     drawBackground();

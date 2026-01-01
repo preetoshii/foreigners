@@ -17,6 +17,85 @@ const easings = {
 };
 
 // ============================================
+// Handheld Shake (Smooth Wiggle)
+// ============================================
+
+/**
+ * Smooth organic camera shake using layered sine waves.
+ * Similar to After Effects' wiggle() expression.
+ * 
+ * Uses multiple sine waves at different frequencies and random phases
+ * to create smooth, organic handheld camera movement.
+ */
+
+// Random phase offsets for each layer (generated once on load)
+// Using different seeds for X, Y, and rotation
+const SHAKE_PHASES = {
+  x: [Math.random() * Math.PI * 2, Math.random() * Math.PI * 2, Math.random() * Math.PI * 2],
+  y: [Math.random() * Math.PI * 2, Math.random() * Math.PI * 2, Math.random() * Math.PI * 2],
+  rot: [Math.random() * Math.PI * 2, Math.random() * Math.PI * 2],
+};
+
+// Frequency multipliers for layered motion (prime-ish ratios for organic feel)
+const FREQ_LAYERS = [1.0, 2.3, 0.7];
+const ROT_FREQ_LAYERS = [0.8, 1.7];
+
+// Amplitude falloff for each layer
+const AMP_LAYERS = [1.0, 0.5, 0.3];
+const ROT_AMP_LAYERS = [1.0, 0.4];
+
+/**
+ * Calculate smooth wiggle value using layered sine waves
+ * @param {number} time - Current time in ms
+ * @param {number} frequency - Base frequency in Hz (wiggles per second)
+ * @param {number} amplitude - Max displacement
+ * @param {number[]} phases - Phase offsets for each layer
+ * @param {number[]} freqLayers - Frequency multipliers
+ * @param {number[]} ampLayers - Amplitude multipliers
+ */
+function wiggle(time, frequency, amplitude, phases, freqLayers, ampLayers) {
+  const timeSeconds = time / 1000;
+  let value = 0;
+  
+  for (let i = 0; i < phases.length; i++) {
+    const layerFreq = frequency * freqLayers[i];
+    const layerAmp = amplitude * ampLayers[i];
+    value += Math.sin(timeSeconds * layerFreq * Math.PI * 2 + phases[i]) * layerAmp;
+  }
+  
+  // Normalize by sum of amplitude layers
+  const totalAmp = ampLayers.reduce((a, b) => a + b, 0);
+  return value / totalAmp;
+}
+
+/**
+ * Get smooth handheld shake offsets for current time
+ * @param {number} time - Current playback time in ms
+ * @param {number} intensity - Shake intensity multiplier (1 = default handheld)
+ * @returns {{ shakeX: number, shakeY: number, shakeRot: number }}
+ */
+function getHandheldShake(time, intensity) {
+  if (intensity === 0) {
+    return { shakeX: 0, shakeY: 0, shakeRot: 0 };
+  }
+  
+  // Base values for natural handheld look
+  const baseAmplitude = 8;  // pixels of movement
+  const baseFrequency = 2.5;  // Hz - wiggles per second
+  const rotAmplitude = 0.3;  // degrees of rotation
+  const rotFrequency = 1.8;  // Hz - slower rotation drift
+  
+  const amp = baseAmplitude * intensity;
+  const rotAmp = rotAmplitude * intensity * (Math.PI / 180);  // Convert to radians
+  
+  return {
+    shakeX: wiggle(time, baseFrequency, amp, SHAKE_PHASES.x, FREQ_LAYERS, AMP_LAYERS),
+    shakeY: wiggle(time, baseFrequency * 0.9, amp, SHAKE_PHASES.y, FREQ_LAYERS, AMP_LAYERS),
+    shakeRot: wiggle(time, rotFrequency, rotAmp, SHAKE_PHASES.rot, ROT_FREQ_LAYERS, ROT_AMP_LAYERS),
+  };
+}
+
+// ============================================
 // Camera Presets
 // ============================================
 
@@ -47,14 +126,14 @@ export const CAMERA_PRESETS = {
     easing: 'linear',
   },
   
-  // Shake presets
+  // Shake presets (intensity multiplies base 8px amplitude)
   'shake': {
-    state: { shake: 2 },
+    state: { shake: 1.0 },  // 8px - noticeable handheld
     duration: 0,
     easing: 'linear',
   },
   'shake-intense': {
-    state: { shake: 5 },
+    state: { shake: 2.0 },  // 16px - intense shake
     duration: 0,
     easing: 'linear',
   },
@@ -83,19 +162,19 @@ export const CAMERA_PRESETS = {
   
   // Full reset
   'reset': {
-    state: { zoom: 1.0, rotation: 0, x: 0, y: 0, shake: 1 },
+    state: { zoom: 1.0, rotation: 0, x: 0, y: 0, shake: 0.5 },
     duration: 500,
     easing: 'ease-in-out',
   },
 };
 
-// Default camera state (subtle shake on by default)
+// Default camera state (subtle handheld shake on by default)
 export const DEFAULT_CAMERA_STATE = {
   x: 0,
   y: 0,
   zoom: 1.0,
   rotation: 0,
-  shake: 1,  // Subtle shake by default
+  shake: 0.5,  // Subtle handheld (~4px) by default
 };
 
 // ============================================
@@ -198,21 +277,21 @@ export function createCameraManager() {
   }
   
   /**
-   * Get current camera state with per-frame shake applied.
+   * Get current camera state with smooth handheld shake applied.
    * Call this each render frame.
    */
   function getState(currentTime) {
     const state = update(currentTime);
     
-    // Apply per-frame shake
+    // Apply smooth handheld shake
     const shakeIntensity = state.shake || 0;
-    const shakeX = shakeIntensity * (Math.random() - 0.5) * 2;
-    const shakeY = shakeIntensity * (Math.random() - 0.5) * 2;
+    const { shakeX, shakeY, shakeRot } = getHandheldShake(currentTime, shakeIntensity);
     
     return {
       ...state,
       shakeX,
       shakeY,
+      shakeRot,
     };
   }
   
