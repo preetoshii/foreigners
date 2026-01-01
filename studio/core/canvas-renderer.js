@@ -39,6 +39,7 @@ export function createRenderer(canvas) {
     shot: null,
     videoManager: null,
     freezeCharacters: false,  // When true, show first frame for speaker (pause events)
+    camera: null,             // Camera state { zoom, rotation, x, y, shakeX, shakeY }
   };
 
   function resize(w, h) {
@@ -82,8 +83,20 @@ export function createRenderer(canvas) {
     const previousActive = activeVideos;
     activeVideos = new Set();
     
+    // Apply camera transform
+    const cam = state.camera || { zoom: 1, rotation: 0, x: 0, y: 0, shakeX: 0, shakeY: 0 };
+    ctx.save();
+    ctx.translate(width / 2, height / 2);
+    ctx.scale(cam.zoom, cam.zoom);
+    ctx.rotate(cam.rotation);
+    ctx.translate(-width / 2 + (cam.x || 0) + (cam.shakeX || 0), -height / 2 + (cam.y || 0) + (cam.shakeY || 0));
+    
     drawBackground();
     drawCharacters();
+    
+    ctx.restore();
+    
+    // Subtitles rendered outside camera transform (always readable)
     drawSubtitles();
     
     // Pause videos that are no longer active

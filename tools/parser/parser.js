@@ -17,14 +17,17 @@ function categorizeTag(content) {
     return { type: 'pause' };
   }
 
-  // Keyed tag like "shot: ots"
+  // Keyed tag like "shot: ots" or "camera: push-in"
   const keyedMatch = content.match(/^(\w+):\s*(.+)$/);
   if (keyedMatch) {
     const [, key, value] = keyedMatch;
     if (key === 'shot') {
       return { type: 'shot', value };
     }
-    // Future: camera, sfx, etc.
+    if (key === 'camera') {
+      return { type: 'camera', value: value.trim() };
+    }
+    // Future: sfx, music, etc.
     return { type: 'unknown', value: content };
   }
 
@@ -56,6 +59,9 @@ function parseDialogueLine(character, text, currentState) {
           break;
         case 'shot':
           events.push({ type: 'shot', shot: tag.value });
+          break;
+        case 'camera':
+          events.push({ type: 'camera', preset: tag.value });
           break;
         case 'pause':
           events.push({ type: 'pause', character, state });

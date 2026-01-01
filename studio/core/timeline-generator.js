@@ -4,6 +4,7 @@
  * Takes parsed events and generates a timeline with computed timings.
  * Each event gets: duration, startTime, endTime
  * Text events also get: audioPath, selectedPhrases
+ * Camera events generate a separate cameraTrack for cinematic effects.
  * 
  * Selects random phrases (seeded) that fit within the target duration.
  * Phrases play to completion - no cutting mid-phrase.
@@ -174,6 +175,14 @@ export async function generateTimeline(parsed, manifest, audioManager) {
   let lastSpeaker = null;
   let lastState = null;
   const timeline = [];
+  const cameraTrack = [];
+  
+  // Add initial camera state (subtle shake by default)
+  cameraTrack.push({
+    time: 0,
+    preset: 'reset',  // Reset ensures default shake is on
+    lineDuration: 1000,
+  });
   
   for (const event of events) {
     const entry = { ...event };
@@ -240,6 +249,27 @@ export async function generateTimeline(parsed, manifest, audioManager) {
         break;
       }
       
+      case 'camera': {
+        // Camera events don't have duration - they're keyframes on a parallel track
+        // Find the next text event to get line duration (for 'slow-zoom' preset)
+        let lineDuration = 1000;  // Default
+        for (let i = events.indexOf(event) + 1; i < events.length; i++) {
+          if (events[i].type === 'text') {
+            lineDuration = estimateDuration(events[i].text);
+            break;
+          }
+        }
+        
+        cameraTrack.push({
+          time: currentTime,
+          preset: event.preset,
+          lineDuration,
+        });
+        
+        // Camera events don't add to timeline - skip to next event
+        continue;
+      }
+      
       default: {
         // Unknown event types are instant
         entry.duration = 0;
@@ -258,6 +288,7 @@ export async function generateTimeline(parsed, manifest, audioManager) {
     seed: seed || 12345,
     totalDuration: currentTime,
     events: timeline,
+    cameraTrack,       // Camera keyframes for cinematic effects
     
     // Scene info for shot composition
     scene: {

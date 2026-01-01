@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { parse } from '../../../tools/parser/parser.js';
 import { createAudioManager } from '../../core/audio-manager.js';
 import { createVideoManager } from '../../core/video-manager.js';
+import { createCameraManager } from '../../core/camera.js';
 import { generateTimeline } from '../../core/timeline-generator.js';
 import { createRenderer } from '../../core/canvas-renderer.js';
 import { config } from '../../utils/config.js';
@@ -21,6 +22,7 @@ export function Previewer() {
   const rendererRef = useRef(null);
   const audioManagerRef = useRef(null);
   const videoManagerRef = useRef(null);
+  const cameraManagerRef = useRef(null);
   const overlayTimeoutRef = useRef(null);
   const animationFrameRef = useRef(null);
   const playbackStartTimeRef = useRef(0);
@@ -100,9 +102,10 @@ export function Previewer() {
 
   // Initialize
   useEffect(() => {
-    // Initialize audio and video managers
+    // Initialize audio, video, and camera managers
     audioManagerRef.current = createAudioManager();
     videoManagerRef.current = createVideoManager();
+    cameraManagerRef.current = createCameraManager();
 
     // Load manifest
     fetch(`../assets/manifest.json?t=${Date.now()}`)
@@ -249,6 +252,9 @@ export function Previewer() {
       const newTimeline = await generateTimeline(parsed, manifest, audioManagerRef.current);
       setTimeline(newTimeline);
       setCurrentEventIndex(0);
+      
+      // Set camera track
+      cameraManagerRef.current?.setTrack(newTimeline.cameraTrack);
 
       // Preload assets
       await preloadSceneAssets(newTimeline);
@@ -301,6 +307,9 @@ export function Previewer() {
       const newTimeline = await generateTimeline(parsed, manifest, audioManagerRef.current);
       setTimeline(newTimeline);
       timelineRef.current = newTimeline;
+      
+      // Set camera track
+      cameraManagerRef.current?.setTrack(newTimeline.cameraTrack);
 
       // Preload assets
       await preloadSceneAssets(newTimeline);
@@ -666,6 +675,12 @@ export function Previewer() {
       const elapsed = performance.now() - playbackStartTimeRef.current;
       const currentTime = playbackStartOffsetRef.current + elapsed;
       updateProgress(tl, currentEventIndexRef.current, currentTime);
+      
+      // Update camera state based on current playback time
+      if (cameraManagerRef.current && rendererRef.current) {
+        const cameraState = cameraManagerRef.current.getState(currentTime);
+        rendererRef.current.setState({ camera: cameraState });
+      }
 
       if (elapsed < eventDuration) {
         animationFrameRef.current = requestAnimationFrame(animate);
@@ -712,6 +727,16 @@ export function Previewer() {
     localStorage.setItem(STORAGE_EVENT, String(index));
     updateDisplay(timeline, index);
     updateProgress(timeline, index);
+    
+    // Seek camera to this point in time
+    if (timeline && cameraManagerRef.current) {
+      const event = timeline.events[index];
+      if (event) {
+        cameraManagerRef.current.seekTo(event.startTime);
+        const cameraState = cameraManagerRef.current.getState(event.startTime);
+        rendererRef.current?.setState({ camera: cameraState });
+      }
+    }
     
     // Clear debug waveform (phrase-based playback doesn't support waveform viz yet)
     if (showDebug) {
