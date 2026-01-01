@@ -1040,7 +1040,6 @@ export function Previewer() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       <header>
-        <div className="logo">Foreigners</div>
         <div className="episode-select">
           <select
             value={selectedEpisode}

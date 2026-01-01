@@ -9,3 +9,6 @@ package-lock.json
 # Studio build artifacts
 studio/dist/
 studio/.vite/
+
+# Generated thumbnails (run `npm run manifest` to regenerate)
+studio/thumbs/

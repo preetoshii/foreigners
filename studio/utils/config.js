@@ -36,3 +36,18 @@ export const config = {
   audioFadeMs: 60,
 };
 
+
+/**
+ * Shot Composer Configuration
+ * 
+ * Placeholder assets used for visual preview in the Shot Composer.
+ */
+export const COMPOSER_CONFIG = {
+  // Default placeholder assets for Shot Composer thumbnails and editor
+  // Uses first frame extracted from these videos
+  placeholders: {
+    speaker: '/assets/characters/preet/states/neutral/video/front-34.webm',
+    listener: '/assets/characters/parth/states/neutral/video/front-34.webm',
+  },
+};
+
