@@ -1,0 +1,164 @@
+# India Trip
+# Sachi's journey home — excitement, nerves, and a secret
+
+seed: 4040
+
+@kitchen
+
+# Preet seems distracted
+
+parth: [neutral] [camera: slow-zoom] You okay?
+preet: [neutral] Yeah. Why?
+
+parth: You've checked your phone like twelve times.
+preet: [upset] [camera: push-in] Sachi's flight is in three days.
+
+parth: [neutral] I know.
+preet: [camera: shake] Three days, Parth.
+
+parth: [...]
+preet: [upset] [camera: shake-off] [...]
+
+# The gift situation
+
+parth: [neutral] [camera: reset] Is the gift shopping done?
+preet: [upset] Almost.
+
+parth: [camera: push-in] Almost?
+preet: She's still looking for something for her mom.
+
+parth: [neutral] What's wrong with what she found?
+preet: [upset] [camera: slow-zoom] Nothing is good enough.
+
+parth: [...]
+preet: [camera: shake] She's been to six stores.
+
+parth: [neutral] [camera: shake-off] Six?
+preet: [upset] Six stores in two days.
+
+parth: [...]
+preet: [...]
+
+# Something deeper
+
+parth: [neutral] [camera: reset] This isn't about gifts, is it?
+preet: [neutral] [camera: push-in] What do you mean?
+
+parth: [camera: slow-zoom] She's nervous about something else.
+preet: [...]
+
+preet: [upset] [camera: push-in] She hasn't been home in two years.
+parth: [neutral] I know.
+
+preet: [camera: shake] Two years, Parth.
+parth: [neutral] [camera: shake-off] That's a long time.
+
+preet: [upset] [...]
+parth: [...]
+
+# The real worry
+
+parth: [neutral] [camera: reset] Is it her parents?
+preet: [neutral] [camera: push-in] Partly.
+
+parth: What's the other part?
+preet: [upset] [camera: slow-zoom] She thinks they'll see she's changed.
+
+parth: [neutral] Changed how?
+preet: [camera: push-in] She's not the same person who left.
+
+parth: [...]
+preet: [upset] [camera: shake] Nobody is after two years.
+
+parth: [neutral] [camera: shake-off] That's not a bad thing.
+preet: [upset] Try telling her that.
+
+parth: [...]
+preet: [...]
+
+# A twist
+
+parth: [neutral] [camera: reset] Wait.
+preet: [neutral] What?
+
+parth: [camera: push-in] Is there something you're not telling me?
+preet: [...]
+
+parth: [upset] [camera: slow-zoom] Preet.
+preet: [upset] [camera: shake] She's scared they won't approve.
+
+parth: [neutral] [camera: shake-off] Approve of what?
+preet: [...]
+
+preet: [neutral] [camera: push-in] Of us. Our life here.
+parth: [upset] They already know you're married.
+
+preet: [camera: slow-zoom] Knowing and seeing are different.
+parth: [...]
+
+preet: [upset] [camera: shake] What if they think she made a mistake?
+parth: [neutral] [camera: shake-off] [...]
+
+# Parth's perspective
+
+parth: [neutral] [camera: reset] Can I tell you something?
+preet: [neutral] Yeah.
+
+parth: [camera: push-in] When I met Sachi's parents at the wedding...
+preet: [...]
+
+parth: [pleased] [camera: slow-zoom] Her mom pulled me aside.
+preet: [neutral] What did she say?
+
+parth: [camera: push-in] She said she'd never seen Sachi so happy.
+preet: [...]
+
+preet: [pleased] [camera: shake] Really?
+parth: [pleased] [camera: shake-off] Her exact words.
+
+preet: [...]
+parth: [...]
+
+# The real gift
+
+parth: [neutral] [camera: reset] You know what the real gift is?
+preet: [neutral] What?
+
+parth: [pleased] [camera: slow-zoom] Her coming home. That's it.
+preet: [...]
+
+parth: The fancy presents don't matter.
+preet: [pleased] [camera: push-in] She won't believe that.
+
+parth: [neutral] Then you tell her.
+preet: [pleased] [camera: slow-zoom] Every day.
+
+parth: [pleased] [...]
+preet: [...]
+
+# Resolution
+
+preet: [neutral] [camera: reset] She's excited too, you know.
+parth: [neutral] Yeah?
+
+preet: [pleased] [camera: push-in] She made a whole itinerary.
+parth: [pleased] Of course she did.
+
+preet: [camera: slow-zoom] Street food tour. Temple visits. Beach day.
+parth: [pleased] That sounds amazing.
+
+preet: [pleased] [...]
+parth: [...]
+
+preet: [neutral] [camera: pull-out] Three more days.
+parth: [pleased] [camera: push-in] She's going to have the best time.
+
+preet: [pleased] [camera: slow-zoom] Yeah. She really is.
+parth: [pleased] [...]
+
+preet: [...]
+parth: [...]
+
+# End
+
+
