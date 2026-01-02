@@ -5,8 +5,8 @@ export const ots = {
       slot1: {
         role: 'speaker',
         angle: 'front-34',
-        position: { x: 0.64, y: 1.34 },
-        scale: 2.0,
+        position: { x: 0.56, y: 1.46 },
+        scale: 3.1,
         blur: 0,
         flipX: false,
         layer: 2,
@@ -15,8 +15,8 @@ export const ots = {
       slot2: {
         role: 'listener',
         angle: 'back-34',
-        position: { x: 0.11, y: 1.98 },
-        scale: 3.0,
+        position: { x: 0.48, y: 3.00 },
+        scale: 4.0,
         blur: 15,
         flipX: false,
         layer: 4,
