@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=DM+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap');
 
 * {
   box-sizing: border-box;
@@ -7,13 +7,24 @@
 }
 
 :root {
-  --bg: #000;
-  --surface: #0a0a0a;
-  --border: #222;
-  --text: #fff;
-  --text-dim: #666;
-  --accent: #fff;
-  --header-height: 56px;
+  --bg: #1a1520;
+  --bg-warm: #211a24;
+  --surface: #2a2230;
+  --surface-hover: #352b3a;
+  --border: #3d3345;
+  --border-light: #4a3f52;
+  --text: #f5eff7;
+  --text-dim: #9d8fa6;
+  --text-muted: #6b5f73;
+  --accent: #d4a5c9;
+  --accent-soft: #c9a0bf;
+  --accent-glow: rgba(212, 165, 201, 0.15);
+  --rose: #e8b4c8;
+  --blush: #f0c6d4;
+  --mauve: #c4a6b8;
+  --lavender: #b8a5c9;
+  --cream: #faf5f7;
+  --header-height: 60px;
 }
 
 html, body, #root {
@@ -21,8 +32,9 @@ html, body, #root {
 }
 
 body {
-  font-family: 'Instrument Sans', system-ui, sans-serif;
-  background: var(--bg);
+  font-family: 'DM Sans', system-ui, sans-serif;
+  background: linear-gradient(165deg, var(--bg) 0%, var(--bg-warm) 50%, #1e161f 100%);
+  background-attachment: fixed;
   color: var(--text);
   display: flex;
   flex-direction: column;

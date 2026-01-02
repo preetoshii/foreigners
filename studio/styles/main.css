@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=DM+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap');
 
 * {
   box-sizing: border-box;
@@ -7,13 +7,24 @@
 }
 
 :root {
-  --bg: #000;
-  --surface: #0a0a0a;
-  --border: #222;
-  --text: #fff;
-  --text-dim: #666;
-  --accent: #fff;
-  --header-height: 56px;
+  --bg: #1a1520;
+  --bg-warm: #211a24;
+  --surface: #2a2230;
+  --surface-hover: #352b3a;
+  --border: #3d3345;
+  --border-light: #4a3f52;
+  --text: #f5eff7;
+  --text-dim: #9d8fa6;
+  --text-muted: #6b5f73;
+  --accent: #d4a5c9;
+  --accent-soft: #c9a0bf;
+  --accent-glow: rgba(212, 165, 201, 0.15);
+  --rose: #e8b4c8;
+  --blush: #f0c6d4;
+  --mauve: #c4a6b8;
+  --lavender: #b8a5c9;
+  --cream: #faf5f7;
+  --header-height: 60px;
 }
 
 html, body {
@@ -21,8 +32,9 @@ html, body {
 }
 
 body {
-  font-family: 'Instrument Sans', system-ui, sans-serif;
-  background: var(--bg);
+  font-family: 'DM Sans', system-ui, sans-serif;
+  background: linear-gradient(165deg, var(--bg) 0%, var(--bg-warm) 50%, #1e161f 100%);
+  background-attachment: fixed;
   color: var(--text);
   display: flex;
   flex-direction: column;
@@ -31,20 +43,23 @@ body {
 /* ===== Header ===== */
 header {
   height: var(--header-height);
-  padding: 0 1.5rem;
+  padding: 0 2rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  background: linear-gradient(180deg, rgba(42, 34, 48, 0.95) 0%, rgba(42, 34, 48, 0.8) 100%);
+  backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
 
 .logo {
-  font-size: 0.875rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-dim);
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.1rem;
+  font-weight: 500;
+  font-style: italic;
+  letter-spacing: 0.02em;
+  color: var(--accent);
 }
 
 .episode-select {
@@ -55,41 +70,51 @@ header {
 
 select {
   font-family: inherit;
-  font-size: 0.875rem;
-  padding: 0.5rem 1rem;
+  font-size: 0.85rem;
+  padding: 0.6rem 1.25rem;
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 20px;
   cursor: pointer;
   min-width: 200px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+select:hover {
+  border-color: var(--border-light);
 }
 
 select:focus {
   outline: none;
-  border-color: #333;
+  border-color: var(--accent-soft);
+  box-shadow: 0 0 0 3px var(--accent-glow);
 }
 
 .load-btn {
   font-family: inherit;
-  font-size: 0.875rem;
-  font-weight: 600;
-  padding: 0.5rem 1rem;
-  background: var(--text);
+  font-size: 0.85rem;
+  font-weight: 500;
+  padding: 0.6rem 1.5rem;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--mauve) 100%);
   color: var(--bg);
   border: none;
-  border-radius: 6px;
+  border-radius: 20px;
   cursor: pointer;
-  transition: opacity 0.1s;
+  transition: transform 0.15s, box-shadow 0.15s;
+  box-shadow: 0 2px 8px rgba(212, 165, 201, 0.25);
 }
 
 .load-btn:hover {
-  opacity: 0.9;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 16px rgba(212, 165, 201, 0.35);
 }
 
 .load-btn:disabled {
-  opacity: 0.3;
+  opacity: 0.4;
   cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
 }
 
 /* ===== Main Preview Area ===== */
@@ -109,11 +134,15 @@ main {
   max-width: calc(100vw - 4rem);
   aspect-ratio: 16 / 9;
   background: var(--surface);
-  border: 2px solid var(--border);
-  border-radius: 12px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
   position: relative;
   overflow: hidden;
   cursor: pointer;
+  box-shadow: 
+    0 4px 24px rgba(0, 0, 0, 0.3),
+    0 0 0 1px rgba(212, 165, 201, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.03);
 }
 
 /* Corner resize handles */
@@ -222,13 +251,15 @@ main {
   height: 48px;
   border: none;
   border-radius: 50%;
-  background: rgba(0, 0, 0, 0.6);
+  background: rgba(42, 34, 48, 0.8);
+  backdrop-filter: blur(8px);
   color: var(--text);
   cursor: pointer;
-  transition: background 0.1s, transform 0.1s;
+  transition: all 0.2s ease;
   display: flex;
   align-items: center;
   justify-content: center;
+  border: 1px solid rgba(212, 165, 201, 0.2);
 }
 
 .transport button svg {
@@ -238,8 +269,9 @@ main {
 }
 
 .transport button:hover {
-  background: rgba(0, 0, 0, 0.8);
-  transform: scale(1.1);
+  background: rgba(42, 34, 48, 0.95);
+  transform: scale(1.08);
+  border-color: rgba(212, 165, 201, 0.4);
 }
 
 .transport button:disabled {
@@ -251,8 +283,10 @@ main {
 .transport .play-btn {
   width: 72px;
   height: 72px;
-  background: rgba(255, 255, 255, 0.95);
+  background: linear-gradient(135deg, var(--rose) 0%, var(--accent) 100%);
   color: var(--bg);
+  border: none;
+  box-shadow: 0 4px 20px rgba(232, 180, 200, 0.4);
 }
 
 .transport .play-btn svg {
@@ -261,8 +295,9 @@ main {
 }
 
 .transport .play-btn:hover {
-  background: #fff;
-  transform: scale(1.1);
+  background: linear-gradient(135deg, var(--blush) 0%, var(--rose) 100%);
+  transform: scale(1.08);
+  box-shadow: 0 6px 28px rgba(232, 180, 200, 0.5);
 }
 
 /* ===== Progress Bar (Bottom) ===== */
@@ -278,11 +313,11 @@ main {
 
 .progress-track {
   height: 4px;
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 2px;
+  background: rgba(212, 165, 201, 0.2);
+  border-radius: 4px;
   position: relative;
   cursor: pointer;
-  transition: height 0.1s;
+  transition: height 0.15s ease;
 }
 
 .progress-container:hover .progress-track {
@@ -291,10 +326,11 @@ main {
 
 .progress-fill {
   height: 100%;
-  background: var(--text);
+  background: linear-gradient(90deg, var(--accent) 0%, var(--rose) 100%);
   width: 0%;
-  border-radius: 2px;
+  border-radius: 4px;
   pointer-events: none;
+  box-shadow: 0 0 12px rgba(212, 165, 201, 0.4);
 }
 
 .progress-dots {
@@ -311,13 +347,13 @@ main {
   top: 50%;
   width: 10px;
   height: 10px;
-  background: rgba(255, 255, 255, 0.3);
-  border: 2px solid rgba(0, 0, 0, 0.5);
+  background: rgba(212, 165, 201, 0.4);
+  border: 2px solid rgba(26, 21, 32, 0.6);
   border-radius: 50%;
   transform: translate(-50%, -50%);
   pointer-events: auto;
   cursor: pointer;
-  transition: background 0.1s, transform 0.1s, opacity 0.1s;
+  transition: all 0.15s ease;
   opacity: 0;
 }
 
@@ -326,22 +362,23 @@ main {
 }
 
 .progress-dot:hover {
-  background: var(--text);
+  background: var(--rose);
   transform: translate(-50%, -50%) scale(1.4);
+  box-shadow: 0 0 8px rgba(232, 180, 200, 0.5);
 }
 
 .progress-dot.active {
-  background: var(--text);
+  background: var(--rose);
   opacity: 1;
 }
 
 .progress-dot.text-event {
-  background: rgba(255, 255, 255, 0.5);
+  background: rgba(212, 165, 201, 0.6);
 }
 
 .progress-dot.text-event:hover,
 .progress-dot.text-event.active {
-  background: var(--text);
+  background: var(--rose);
 }
 
 /* ===== Time Display (Bottom left) ===== */
@@ -435,7 +472,7 @@ main {
   left: 0;
   right: 0;
   height: 300px;
-  background: var(--surface);
+  background: linear-gradient(180deg, var(--surface) 0%, var(--bg-warm) 100%);
   border-top: 1px solid var(--border);
   transform: translateY(100%);
   transition: transform 0.3s ease;
@@ -446,7 +483,7 @@ main {
 }
 
 .drawer-handle {
-  height: 6px;
+  height: 8px;
   cursor: ns-resize;
   background: transparent;
   display: flex;
@@ -457,14 +494,15 @@ main {
 
 .drawer-handle::after {
   content: '';
-  width: 40px;
+  width: 48px;
   height: 4px;
   background: var(--border);
-  border-radius: 2px;
+  border-radius: 4px;
+  transition: background 0.15s;
 }
 
 .drawer-handle:hover::after {
-  background: #444;
+  background: var(--accent-soft);
 }
 
 .drawer.dragging {
@@ -495,13 +533,18 @@ main {
   font-family: inherit;
   font-size: 0.875rem;
   cursor: pointer;
-  padding: 0.25rem 0;
+  padding: 0.4rem 0;
   border-bottom: 2px solid transparent;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.drawer-tabs button:hover {
+  color: var(--text);
 }
 
 .drawer-tabs button.active {
-  color: var(--text);
-  border-bottom-color: var(--text);
+  color: var(--accent);
+  border-bottom-color: var(--accent);
 }
 
 .drawer-close {
@@ -511,6 +554,11 @@ main {
   font-size: 1.25rem;
   cursor: pointer;
   padding: 0.25rem;
+  transition: color 0.15s;
+}
+
+.drawer-close:hover {
+  color: var(--rose);
 }
 
 .drawer-content {
