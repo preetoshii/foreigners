@@ -209,7 +209,7 @@ export function Previewer() {
   };
 
   const loadEpisodeList = async () => {
-    const knownEpisodes = ['test.episode', 'first-life.episode', 'the-confession.episode', 'new-years-eve.episode', 'india-trip.episode'];
+    const knownEpisodes = ['test.episode', 'first-life.episode', 'the-confession.episode', 'new-years-eve.episode', 'india-trip.episode', 'betterup.episode'];
     const available = [];
     
     for (const filename of knownEpisodes) {

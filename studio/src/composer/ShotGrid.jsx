@@ -27,3 +27,6 @@ export function ShotGrid({ shots, onSelectShot }) {
   );
 }
 
+
+
+
